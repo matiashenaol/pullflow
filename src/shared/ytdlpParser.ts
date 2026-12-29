@@ -370,7 +370,9 @@ export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir }: Build
     args.push('--ffmpeg-location', ffmpegDir);
   }
 
-  if (options.cookiesBrowser && options.cookiesBrowser !== 'none') {
+  if (options.cookiesFilePath) {
+    args.push('--cookies', options.cookiesFilePath);
+  } else if (options.cookiesBrowser && options.cookiesBrowser !== 'none') {
     args.push('--cookies-from-browser', options.cookiesBrowser);
   }
 

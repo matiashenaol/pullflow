@@ -20,11 +20,14 @@ interface DownloadQueueProps {
   onPause: (id: string) => void;
   onResume: (id: string) => void;
   onCancel: (id: string) => void;
+  onPauseAll: () => void;
+  onResumeAll: () => void;
+  onCancelAll: () => void;
   onRetry: (id: string) => void;
   onRemove: (id: string) => void;
   onReveal: (filePath: string) => void;
   onClearCompleted: () => void;
-  onOpenSettings: () => void;
+  onConnectYoutube: () => void;
 }
 
 export const DownloadQueue: React.FC<DownloadQueueProps> = ({
@@ -33,15 +36,22 @@ export const DownloadQueue: React.FC<DownloadQueueProps> = ({
   onPause,
   onResume,
   onCancel,
+  onPauseAll,
+  onResumeAll,
+  onCancelAll,
   onRetry,
   onRemove,
   onReveal,
   onClearCompleted,
-  onOpenSettings,
+  onConnectYoutube,
 }) => {
   const hasClearable = queue.some(
     (item) => item.status === 'completed' || item.status === 'cancelled'
   );
+  const hasActive = queue.some((item) =>
+    ['queued', 'fetching', 'downloading', 'processing'].includes(item.status)
+  );
+  const hasPaused = queue.some((item) => item.status === 'paused');
 
   const getStatusLabel = (item: QueueItem): string => {
     switch (item.status) {
@@ -76,18 +86,48 @@ export const DownloadQueue: React.FC<DownloadQueueProps> = ({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-2 flex items-center justify-between px-0.5 text-[11px] text-zinc-400">
+      <div className="mb-2 flex items-center justify-between gap-2 px-0.5 text-[11px] text-zinc-400">
         <span>{t.queue.activeCount.replace('{count}', String(queue.length))}</span>
-        {hasClearable && (
+        <div className="flex items-center gap-1">
+          {hasActive && (
+            <button
+              type="button"
+              onClick={onPauseAll}
+              className="flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-amber-300 transition hover:bg-amber-500/15"
+            >
+              <Pause className="h-2.5 w-2.5" />
+              {t.queue.pauseAll}
+            </button>
+          )}
+          {!hasActive && hasPaused && (
+            <button
+              type="button"
+              onClick={onResumeAll}
+              className="flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-emerald-300 transition hover:bg-emerald-500/15"
+            >
+              <Play className="h-2.5 w-2.5" />
+              {t.queue.resumeAll}
+            </button>
+          )}
           <button
             type="button"
-            onClick={onClearCompleted}
-            className="flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] text-zinc-400 transition hover:bg-white/[0.07] hover:text-zinc-200"
+            onClick={onCancelAll}
+            className="flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-rose-300 transition hover:bg-rose-500/15"
           >
-            <Trash2 className="h-3 w-3" />
-            {t.queue.clearCompleted}
+            <X className="h-2.5 w-2.5" />
+            {t.queue.cancelAll}
           </button>
-        )}
+          {hasClearable && (
+            <button
+              type="button"
+              onClick={onClearCompleted}
+              className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-zinc-400 transition hover:bg-white/[0.07] hover:text-zinc-200"
+            >
+              <Trash2 className="h-2.5 w-2.5" />
+              {t.queue.clearCompleted}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 space-y-2 overflow-y-auto pr-0.5">
@@ -258,10 +298,10 @@ export const DownloadQueue: React.FC<DownloadQueueProps> = ({
                           <span>{t.queue.youtubeAuthHint}</span>
                           <button
                             type="button"
-                            onClick={onOpenSettings}
-                            className="shrink-0 rounded bg-violet-500/25 px-2 py-0.5 font-medium text-violet-100 hover:bg-violet-500/40"
+                            onClick={onConnectYoutube}
+                            className="shrink-0 rounded bg-violet-600 px-2 py-0.5 font-medium text-white hover:bg-violet-500"
                           >
-                            {t.queue.openPrefs}
+                            {t.queue.connectYoutube}
                           </button>
                         </div>
                       ) : (

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
 import https from 'node:https';
 import os from 'node:os';
@@ -151,6 +151,108 @@ function getDefaultDownloadsDir(): string {
   return path.join(app.getPath('downloads'), 'PullFlow');
 }
 
+function getYoutubeCookiesPath(): string {
+  return path.join(app.getPath('userData'), 'yt-cookies.txt');
+}
+
+function hasValidYoutubeCookiesFile(): boolean {
+  const file = getYoutubeCookiesPath();
+  if (!fs.existsSync(file)) return false;
+  try {
+    const content = fs.readFileSync(file, 'utf8');
+    return content.includes('youtube.com') && (content.includes('SID') || content.includes('SAPISID') || content.includes('LOGIN_INFO'));
+  } catch {
+    return false;
+  }
+}
+
+async function exportYoutubeSessionCookies(): Promise<boolean> {
+  const authSession = session.fromPartition('persist:youtube-auth');
+  const allCookies = await authSession.cookies.get({});
+  const ytCookies = allCookies.filter((c) => {
+    const d = (c.domain || '').toLowerCase();
+    return d.includes('youtube.com') || d.includes('google.com') || d.includes('youtu.be');
+  });
+
+  const hasAuth = ytCookies.some(
+    (c) => c.name === 'SID' || c.name === 'SAPISID' || c.name === 'LOGIN_INFO' || c.name === '__Secure-3PSID'
+  );
+  if (!hasAuth) return false;
+
+  const lines = ['# Netscape HTTP Cookie File', '# Generated locally by PullFlow'];
+  for (const c of ytCookies) {
+    const domain = c.domain || '.youtube.com';
+    const includeSubdomains = domain.startsWith('.') ? 'TRUE' : 'FALSE';
+    const cookiePath = c.path || '/';
+    const secure = c.secure ? 'TRUE' : 'FALSE';
+    const expiry = c.expirationDate ? Math.floor(c.expirationDate) : 0;
+    lines.push([domain, includeSubdomains, cookiePath, secure, expiry, c.name, c.value].join('\t'));
+  }
+
+  const dest = getYoutubeCookiesPath();
+  fs.writeFileSync(dest, `${lines.join('\n')}\n`, { mode: 0o600 });
+  return true;
+}
+
+function openYoutubeConnectWindow(): Promise<{ connected: boolean }> {
+  return new Promise((resolve) => {
+    let resolved = false;
+    const finish = (connected: boolean) => {
+      if (resolved) return;
+      resolved = true;
+      resolve({ connected });
+    };
+
+    const loginWin = new BrowserWindow({
+      width: 500,
+      height: 680,
+      parent: mainWindow || undefined,
+      modal: false,
+      title: 'Conectar YouTube — PullFlow',
+      backgroundColor: '#111217',
+      webPreferences: {
+        partition: 'persist:youtube-auth',
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    const checkAndSave = async () => {
+      try {
+        const ok = await exportYoutubeSessionCookies();
+        if (ok) {
+          if (!loginWin.isDestroyed()) loginWin.close();
+          finish(true);
+        }
+      } catch {
+        // wait for user to finish sign-in
+      }
+    };
+
+    loginWin.webContents.on('did-navigate', (_event, navUrl) => {
+      if (navUrl.startsWith('https://www.youtube.com') || navUrl.startsWith('https://m.youtube.com')) {
+        void checkAndSave();
+      }
+    });
+
+    loginWin.webContents.on('did-finish-load', () => {
+      const current = loginWin.webContents.getURL();
+      if (current.startsWith('https://www.youtube.com') || current.startsWith('https://m.youtube.com')) {
+        void checkAndSave();
+      }
+    });
+
+    loginWin.on('closed', async () => {
+      const ok = await exportYoutubeSessionCookies().catch(() => false);
+      finish(ok || hasValidYoutubeCookiesFile());
+    });
+
+    void loginWin.loadURL(
+      'https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/'
+    );
+  });
+}
+
 function sendToRenderer(channel: string, payload: unknown): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(channel, payload);
@@ -298,6 +400,34 @@ function registerIpcHandlers(): void {
     downloadManager.cancel(id);
   });
 
+  ipcMain.handle('queue:pause-all', () => {
+    downloadManager.pauseAll();
+  });
+
+  ipcMain.handle('queue:resume-all', () => {
+    downloadManager.resumeAll();
+  });
+
+  ipcMain.handle('queue:cancel-all', () => {
+    downloadManager.cancelAll();
+  });
+
+  ipcMain.handle('auth:youtube-status', () => {
+    return { connected: hasValidYoutubeCookiesFile() };
+  });
+
+  ipcMain.handle('auth:connect-youtube', async () => {
+    return openYoutubeConnectWindow();
+  });
+
+  ipcMain.handle('auth:disconnect-youtube', async () => {
+    const authSession = session.fromPartition('persist:youtube-auth');
+    await authSession.clearStorageData();
+    const file = getYoutubeCookiesPath();
+    if (fs.existsSync(file)) fs.rmSync(file, { force: true });
+    return { connected: false };
+  });
+
   ipcMain.handle('queue:retry', (_event, id: string) => {
     downloadManager.retry(id);
   });
@@ -386,9 +516,13 @@ app.whenReady().then(() => {
   }
   const managedBinDir = path.join(app.getPath('userData'), 'bin');
   binaryManager = new BinaryManager(managedBinDir);
-  downloadManager = new DownloadManager(binaryManager, (queue: QueueItem[]) => {
-    sendToRenderer('queue:updated', queue);
-  });
+  downloadManager = new DownloadManager(
+    binaryManager,
+    (queue: QueueItem[]) => {
+      sendToRenderer('queue:updated', queue);
+    },
+    () => (hasValidYoutubeCookiesFile() ? getYoutubeCookiesPath() : null)
+  );
 
   registerIpcHandlers();
   createWindow();

@@ -78,7 +78,9 @@ export default function App() {
   const [appUpdate, setAppUpdate] = useState<AppUpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [youtubeConnected, setYoutubeConnected] = useState(false);
   const [autoSetupState, setAutoSetupState] = useState<'idle' | 'running' | 'failed'>('idle');
+  const [pendingUrlAfterSetup, setPendingUrlAfterSetup] = useState<string | null>(null);
   const [installingTool, setInstallingTool] = useState<'yt-dlp' | 'ffmpeg' | null>(null);
   const [installProgress, setInstallProgress] = useState<Record<string, InstallProgressEvent | undefined>>({});
 
@@ -160,6 +162,7 @@ export default function App() {
 
     void refreshDependencies();
     void checkAppUpdates();
+    void api.getYoutubeAuthStatus().then((s) => setYoutubeConnected(s.connected));
     void api.getQueue().then(setQueue);
 
     if (!settings.outputDir) {
@@ -232,6 +235,7 @@ export default function App() {
 
       if (!window.pullflow) return;
       if (autoSetupState === 'running' || (deps && !deps.ytdlp.installed)) {
+        setPendingUrlAfterSetup(validation.url);
         setInputError(t.home.engineNotReady);
         return;
       }
@@ -278,6 +282,41 @@ export default function App() {
       void analyzeAndQueueUrl(url);
     });
   }, [analyzeAndQueueUrl, updateSettings]);
+
+  useEffect(() => {
+    if (
+      pendingUrlAfterSetup &&
+      autoSetupState === 'idle' &&
+      deps?.ytdlp.installed &&
+      deps?.ffmpeg.installed
+    ) {
+      const target = pendingUrlAfterSetup;
+      setPendingUrlAfterSetup(null);
+      setInputError(null);
+      void analyzeAndQueueUrl(target);
+    }
+  }, [analyzeAndQueueUrl, autoSetupState, deps, pendingUrlAfterSetup]);
+
+  const handleConnectYoutube = async () => {
+    if (!window.pullflow) return;
+    const res = await window.pullflow.connectYoutubeAccount();
+    setYoutubeConnected(res.connected);
+    if (res.connected) {
+      // Automatically resume paused items & retry failed auth items
+      await window.pullflow.resumeAllDownloads();
+      for (const item of queue) {
+        if (item.status === 'failed' && item.error && /sign in|not a bot|cookies/i.test(item.error)) {
+          await window.pullflow.retryDownload(item.id);
+        }
+      }
+    }
+  };
+
+  const handleDisconnectYoutube = async () => {
+    if (!window.pullflow) return;
+    const res = await window.pullflow.disconnectYoutubeAccount();
+    setYoutubeConnected(res.connected);
+  };
 
   const handlePaste = async () => {
     let text = '';
@@ -705,11 +744,14 @@ export default function App() {
               onPause={(id) => void window.pullflow?.pauseDownload(id)}
               onResume={(id) => void window.pullflow?.resumeDownload(id)}
               onCancel={(id) => void window.pullflow?.cancelDownload(id)}
+              onPauseAll={() => void window.pullflow?.pauseAllDownloads()}
+              onResumeAll={() => void window.pullflow?.resumeAllDownloads()}
+              onCancelAll={() => void window.pullflow?.cancelAllDownloads()}
               onRetry={(id) => void window.pullflow?.retryDownload(id)}
               onRemove={(id) => void window.pullflow?.removeDownload(id)}
               onReveal={(filePath) => void window.pullflow?.revealInFinder(filePath)}
               onClearCompleted={() => void window.pullflow?.clearCompleted()}
-              onOpenSettings={() => setSettingsOpen(true)}
+              onConnectYoutube={() => void handleConnectYoutube()}
             />
           </div>
         )}
@@ -762,6 +804,7 @@ export default function App() {
           deps={deps}
           appUpdate={appUpdate}
           checkingUpdate={checkingUpdate}
+          youtubeConnected={youtubeConnected}
           installingTool={installingTool}
           installProgress={installProgress}
           onUpdateSettings={updateSettings}
@@ -775,6 +818,8 @@ export default function App() {
           onUpdateYtdlp={handleUpdateYtdlp}
           onRecheckDeps={refreshDependencies}
           onCheckAppUpdates={() => void checkAppUpdates()}
+          onConnectYoutube={() => void handleConnectYoutube()}
+          onDisconnectYoutube={() => void handleDisconnectYoutube()}
           onOpenExternal={handleOpenExternal}
           onClose={() => setSettingsOpen(false)}
         />

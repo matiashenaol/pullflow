@@ -40,6 +40,7 @@ export interface DownloadOptions {
   autoNumbering: boolean;
   savePlaylistInSubfolder?: boolean;
   cookiesBrowser?: CookieBrowser;
+  cookiesFilePath?: string | null;
 }
 
 export interface PlaylistEntry {
@@ -165,9 +166,15 @@ export interface PullFlowBridge {
   pauseDownload: (id: string) => Promise<void>;
   resumeDownload: (id: string) => Promise<void>;
   cancelDownload: (id: string) => Promise<void>;
+  pauseAllDownloads: () => Promise<void>;
+  resumeAllDownloads: () => Promise<void>;
+  cancelAllDownloads: () => Promise<void>;
   retryDownload: (id: string) => Promise<void>;
   removeDownload: (id: string) => Promise<void>;
   clearCompleted: () => Promise<void>;
+  getYoutubeAuthStatus: () => Promise<{ connected: boolean }>;
+  connectYoutubeAccount: () => Promise<{ connected: boolean }>;
+  disconnectYoutubeAccount: () => Promise<{ connected: boolean }>;
   setMaxConcurrency: (max: number) => Promise<void>;
   revealInFinder: (filePath: string) => Promise<void>;
   openExternal: (url: string) => Promise<boolean>;

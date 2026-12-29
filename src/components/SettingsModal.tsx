@@ -23,7 +23,6 @@ import type {
   AppSettings,
   AppUpdateInfo,
   AudioFormat,
-  CookieBrowser,
   DependencyStatus,
   InstallProgressEvent,
   Language,
@@ -43,6 +42,7 @@ interface SettingsModalProps {
   deps: DependencyStatus | null;
   appUpdate: AppUpdateInfo | null;
   checkingUpdate: boolean;
+  youtubeConnected: boolean;
   installingTool: 'yt-dlp' | 'ffmpeg' | null;
   installProgress: Record<string, InstallProgressEvent | undefined>;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
@@ -52,6 +52,8 @@ interface SettingsModalProps {
   onUpdateYtdlp: () => void;
   onRecheckDeps: () => void;
   onCheckAppUpdates: () => void;
+  onConnectYoutube: () => void;
+  onDisconnectYoutube: () => void;
   onOpenExternal: (url: string) => void;
   onClose: () => void;
 }
@@ -67,6 +69,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   deps,
   appUpdate,
   checkingUpdate,
+  youtubeConnected,
   installingTool,
   installProgress,
   onUpdateSettings,
@@ -76,6 +79,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onUpdateYtdlp,
   onRecheckDeps,
   onCheckAppUpdates,
+  onConnectYoutube,
+  onDisconnectYoutube,
   onOpenExternal,
   onClose,
 }) => {
@@ -177,26 +182,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            {/* Browser Session (YouTube cookies) */}
+            {/* Built-in YouTube Account Sign-In (zero macOS Keychain prompt) */}
             <div className="rounded-xl border border-white/[0.07] bg-[#111218] p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-zinc-200">{t.settings.cookiesBrowser}</span>
-                <select
-                  value={settings.cookiesBrowser}
-                  onChange={(e) =>
-                    onUpdateSettings({ cookiesBrowser: e.target.value as CookieBrowser })
-                  }
-                  className="rounded-lg border border-white/10 bg-[#181922] px-2.5 py-1 text-xs text-white outline-none"
-                >
-                  <option value="none">{t.settings.cookiesNone}</option>
-                  <option value="chrome">Google Chrome</option>
-                  <option value="safari">Safari</option>
-                  <option value="brave">Brave</option>
-                  <option value="edge">Microsoft Edge</option>
-                  <option value="firefox">Firefox</option>
-                </select>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-zinc-200">{t.settings.cookiesBrowser}</span>
+                  {youtubeConnected && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                      <CheckCircle2 className="h-3 w-3" />
+                      {t.settings.youtubeConnected}
+                    </span>
+                  )}
+                </div>
+                {youtubeConnected ? (
+                  <button
+                    type="button"
+                    onClick={onDisconnectYoutube}
+                    className="rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:bg-rose-500/15 hover:text-rose-200"
+                  >
+                    {t.settings.youtubeDisconnect}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onConnectYoutube}
+                    className="rounded-lg bg-violet-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-violet-500"
+                  >
+                    {t.settings.youtubeConnect}
+                  </button>
+                )}
               </div>
-              <p className="mt-1 text-[10px] text-zinc-500">{t.settings.cookiesBrowserDesc}</p>
+              <p className="mt-1.5 text-[10px] leading-relaxed text-zinc-500">
+                {t.settings.cookiesBrowserDesc}
+              </p>
             </div>
 
             {/* Toggles */}

@@ -61,17 +61,24 @@ function resolveEntryUrl(entry: RawYtdlpEntry, parentUrl: string): string {
 export class DownloadManager {
   private readonly binaryManager: BinaryManager;
   private readonly onQueueChange: (queue: QueueItem[]) => void;
+  private readonly getCookiesFilePath: () => string | null;
   private queue: QueueItem[] = [];
   private activeProcesses = new Map<string, ChildProcess>();
   private startingIds = new Set<string>();
   private pausedProcesses = new Set<string>();
   private cancelledIds = new Set<string>();
+  private consecutiveAuthErrors = 0;
   private maxConcurrency = 2;
   private emitTimer: NodeJS.Timeout | null = null;
 
-  constructor(binaryManager: BinaryManager, onQueueChange: (queue: QueueItem[]) => void) {
+  constructor(
+    binaryManager: BinaryManager,
+    onQueueChange: (queue: QueueItem[]) => void,
+    getCookiesFilePath: () => string | null = () => null
+  ) {
     this.binaryManager = binaryManager;
     this.onQueueChange = onQueueChange;
+    this.getCookiesFilePath = getCookiesFilePath;
   }
 
   public getQueue(): QueueItem[] {
@@ -96,7 +103,10 @@ export class DownloadManager {
 
     const url = validation.url;
     const args = ['--flat-playlist', '--dump-single-json', '--no-warnings', '--ignore-errors'];
-    if (cookiesBrowser && cookiesBrowser !== 'none') {
+    const cookiesFile = this.getCookiesFilePath();
+    if (cookiesFile) {
+      args.push('--cookies', cookiesFile);
+    } else if (cookiesBrowser && cookiesBrowser !== 'none') {
       args.push('--cookies-from-browser', cookiesBrowser);
     }
     args.push('--', url);
@@ -306,6 +316,36 @@ export class DownloadManager {
     this.processQueue();
   }
 
+  public pauseAll(): void {
+    for (const item of this.queue) {
+      if (['queued', 'fetching', 'downloading', 'processing'].includes(item.status)) {
+        this.pause(item.id);
+      }
+    }
+    this.emitImmediate();
+  }
+
+  public resumeAll(): void {
+    this.consecutiveAuthErrors = 0;
+    for (const item of this.queue) {
+      if (item.status === 'paused') {
+        this.resume(item.id);
+      }
+    }
+    this.emitImmediate();
+  }
+
+  public cancelAll(): void {
+    this.consecutiveAuthErrors = 0;
+    for (const item of [...this.queue]) {
+      if (['queued', 'fetching', 'downloading', 'processing', 'paused'].includes(item.status)) {
+        this.cancel(item.id);
+      }
+    }
+    this.queue = [];
+    this.emitImmediate();
+  }
+
   public retry(id: string): void {
     const item = this.queue.find((q) => q.id === id);
     if (!item) return;
@@ -429,9 +469,13 @@ export class DownloadManager {
     }
 
     const ffmpegDir = ffmpeg.path ? path.dirname(ffmpeg.path) : null;
+    const cookiesFilePath = this.getCookiesFilePath();
     const args = buildYtdlpArgs({
       url: item.url,
-      options: item.options,
+      options: {
+        ...item.options,
+        cookiesFilePath,
+      },
       playlistIndex: item.playlistIndex,
       ffmpegDir,
     });
@@ -550,6 +594,7 @@ export class DownloadManager {
       }
 
       if (code === 0) {
+        this.consecutiveAuthErrors = 0;
         item.status = 'completed';
         item.progress = 100;
         item.speed = undefined;
@@ -562,6 +607,15 @@ export class DownloadManager {
         item.eta = undefined;
         const errorLine = [...stderrLines].reverse().find((l) => /ERROR:/i.test(l)) || stderrLines[stderrLines.length - 1];
         item.error = errorLine || `yt-dlp exited with code ${code}`;
+
+        // Circuit breaker: if YouTube asks for sign-in on 2 items in a row, auto-pause the rest of the queue
+        if (/sign in to confirm|not a bot|cookies/i.test(item.error)) {
+          this.consecutiveAuthErrors += 1;
+          if (this.consecutiveAuthErrors >= 2) {
+            this.pauseAll();
+            return;
+          }
+        }
       }
 
       this.emitImmediate();

@@ -1,0 +1,38 @@
+appId: dev.pullflow.app
+productName: PullFlow
+copyright: Copyright © 2026 PullFlow Contributors
+directories:
+  output: release
+  buildResources: assets
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - assets/icon.png
+  - package.json
+mac:
+  category: public.app-category.music
+  icon: assets/icon.png
+  darkModeSupport: true
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+dmg:
+  title: PullFlow
+  window:
+    width: 540
+    height: 380
+  contents:
+    - x: 140
+      y: 190
+    - x: 400
+      y: 190
+      type: link
+      path: /Applications

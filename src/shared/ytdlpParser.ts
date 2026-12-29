@@ -1,0 +1,424 @@
+import type { DownloadOptions, PlatformId } from './types';
+
+export interface UrlValidationResult {
+  valid: boolean;
+  url?: string;
+  platform?: PlatformId;
+  isLikelyPlaylist?: boolean;
+  reason?: string;
+}
+
+export interface ParsedProgress {
+  type: 'progress' | 'destination' | 'postprocess' | 'filepath' | 'already_downloaded';
+  percent?: number;
+  totalSize?: string;
+  speed?: string;
+  eta?: string;
+  destination?: string;
+  stageDetail?: string;
+}
+
+export interface BuildArgsInput {
+  url: string;
+  options: DownloadOptions;
+  playlistIndex?: number;
+  ffmpegDir?: string | null;
+}
+
+const URL_EXTRACT_REGEX = /https?:\/\/[^\s"'<>]+/i;
+
+/**
+ * Extracts and cleans the first HTTP/HTTPS URL from arbitrary text (clipboard, drag & drop).
+ */
+export function normalizeUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const match = trimmed.match(URL_EXTRACT_REGEX);
+  if (match) {
+    return match[0].replace(/[),.;]+$/, '');
+  }
+  if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Identifies well-known media platforms while supporting any yt-dlp compatible host.
+ */
+export function detectPlatform(urlString: string): PlatformId {
+  try {
+    const host = new URL(urlString).hostname.toLowerCase().replace(/^www\./, '');
+    if (
+      host === 'youtube.com' ||
+      host.endsWith('.youtube.com') ||
+      host === 'youtu.be' ||
+      host === 'music.youtube.com'
+    ) {
+      return 'youtube';
+    }
+    if (host === 'soundcloud.com' || host.endsWith('.soundcloud.com') || host === 'on.soundcloud.com') {
+      return 'soundcloud';
+    }
+    if (host === 'vimeo.com' || host.endsWith('.vimeo.com') || host === 'player.vimeo.com') {
+      return 'vimeo';
+    }
+    if (host === 'bandcamp.com' || host.endsWith('.bandcamp.com')) {
+      return 'bandcamp';
+    }
+    if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
+      return 'tiktok';
+    }
+    if (host === 'twitter.com' || host === 'x.com' || host.endsWith('.x.com')) {
+      return 'twitter';
+    }
+    if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
+      return 'instagram';
+    }
+    if (host === 'twitch.tv' || host.endsWith('.twitch.tv')) {
+      return 'twitch';
+    }
+    return 'generic';
+  } catch {
+    return 'generic';
+  }
+}
+
+/**
+ * Detects whether a URL is likely a playlist/set/album across supported platforms.
+ */
+export function isLikelyPlaylistUrl(urlString: string): boolean {
+  try {
+    const parsed = new URL(urlString);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    const pathname = parsed.pathname.toLowerCase();
+
+    if (host.includes('youtube.com') || host === 'youtu.be') {
+      const listParam = parsed.searchParams.get('list');
+      if (pathname.startsWith('/playlist')) return true;
+      if (listParam && listParam.length > 2) return true;
+    }
+
+    if (host.includes('soundcloud.com')) {
+      if (pathname.includes('/sets/')) return true;
+    }
+
+    if (host.includes('vimeo.com')) {
+      if (pathname.includes('/album/') || pathname.includes('/showcase/') || pathname.includes('/channels/')) {
+        return true;
+      }
+    }
+
+    if (host.includes('bandcamp.com')) {
+      if (pathname.includes('/album/')) return true;
+    }
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates that a string is a safe, downloadable HTTP(S) media URL.
+ */
+export function validateMediaUrl(input: string): UrlValidationResult {
+  const cleaned = normalizeUrl(input);
+  if (!cleaned) {
+    return { valid: false, reason: 'EMPTY_URL' };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    return { valid: false, reason: 'INVALID_FORMAT' };
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { valid: false, reason: 'UNSUPPORTED_PROTOCOL' };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!host || !host.includes('.') || host === 'localhost') {
+    return { valid: false, reason: 'INVALID_HOST' };
+  }
+
+  // Reject local/private IP literals for safety
+  if (/^(127\.|10\.|192\.168\.|0\.0\.0\.0)/.test(host)) {
+    return { valid: false, reason: 'PRIVATE_HOST' };
+  }
+
+  return {
+    valid: true,
+    url: parsed.toString(),
+    platform: detectPlatform(parsed.toString()),
+    isLikelyPlaylist: isLikelyPlaylistUrl(parsed.toString()),
+  };
+}
+
+/**
+ * Validates a trim timecode in SS, MM:SS, or HH:MM:SS format.
+ */
+export function isValidTimecode(input: string): boolean {
+  const trimmed = input.trim();
+  if (!trimmed) return false;
+  return /^(?:(\d{1,2}):)?([0-5]?\d):([0-5]\d)$/.test(trimmed) || /^\d{1,5}$/.test(trimmed);
+}
+
+/**
+ * Converts a timecode string (SS, MM:SS, or HH:MM:SS) to total seconds.
+ */
+export function timecodeToSeconds(input: string): number | null {
+  const trimmed = input.trim();
+  if (!isValidTimecode(trimmed)) return null;
+  if (/^\d+$/.test(trimmed)) {
+    return Number.parseInt(trimmed, 10);
+  }
+  const parts = trimmed.split(':').map((p) => Number.parseInt(p, 10));
+  if (parts.length === 2) {
+    return parts[0] * 60 + parts[1];
+  }
+  if (parts.length === 3) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+  return null;
+}
+
+/**
+ * Formats seconds into MM:SS or H:MM:SS.
+ */
+export function formatDuration(seconds?: number): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return '--:--';
+  const total = Math.floor(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+const STANDARD_PROGRESS_REGEX =
+  /^\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*([^\s]+)(?:\s+at\s+([^\s]+))?(?:\s+ETA\s+([^\s]+))?/i;
+
+const ALREADY_DOWNLOADED_REGEX = /^\[download\]\s+(.+)\s+has already been downloaded/i;
+const DESTINATION_REGEX = /^\[download\]\s+Destination:\s+(.+)$/i;
+const EXTRACT_AUDIO_DEST_REGEX = /^\[ExtractAudio\]\s+Destination:\s+(.+)$/i;
+const MERGER_DEST_REGEX = /^\[Merger\]\s+Merging formats into\s+"(.+)"$/i;
+const POSTPROCESS_STAGE_REGEX = /^\[(ExtractAudio|Merger|Metadata|EmbedThumbnail|EmbedSubtitle|ModifyChapters|Fixup[^\]]*|ffmpeg|VideoConvertor|VideoRemuxer)\]\s*(.*)$/i;
+
+/**
+ * Parses a single stdout line from yt-dlp into structured progress, stage, or final file info.
+ */
+export function parseYtdlpProgressLine(rawLine: string): ParsedProgress | null {
+  const line = rawLine.trim();
+  if (!line) return null;
+
+  // Custom after_move filepath marker printed by yt-dlp
+  if (line.startsWith('PULLFLOW_FILE:')) {
+    const filePath = line.slice('PULLFLOW_FILE:'.length).trim();
+    if (filePath) {
+      return { type: 'filepath', destination: filePath };
+    }
+    return null;
+  }
+
+  // Custom structured progress template: PULLFLOW_PROGRESS|percent|total|speed|eta
+  if (line.startsWith('PULLFLOW_PROGRESS|')) {
+    const [, rawPct, rawTotal, rawSpeed, rawEta] = line.split('|');
+    const pctNum = Number.parseFloat((rawPct || '').replace('%', '').trim());
+    if (Number.isFinite(pctNum)) {
+      const clean = (val?: string) => {
+        const trimmed = (val || '').trim();
+        return !trimmed || trimmed === 'NA' || trimmed === 'Unknown' ? undefined : trimmed;
+      };
+      return {
+        type: 'progress',
+        percent: Math.min(100, Math.max(0, pctNum)),
+        totalSize: clean(rawTotal),
+        speed: clean(rawSpeed),
+        eta: clean(rawEta),
+      };
+    }
+  }
+
+  const alreadyMatch = line.match(ALREADY_DOWNLOADED_REGEX);
+  if (alreadyMatch) {
+    return {
+      type: 'already_downloaded',
+      percent: 100,
+      destination: alreadyMatch[1].trim(),
+    };
+  }
+
+  const progressMatch = line.match(STANDARD_PROGRESS_REGEX);
+  if (progressMatch) {
+    const percent = Number.parseFloat(progressMatch[1]);
+    const totalSize = progressMatch[2]?.trim();
+    const rawSpeed = progressMatch[3]?.trim();
+    const rawEta = progressMatch[4]?.trim();
+    return {
+      type: 'progress',
+      percent: Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0,
+      totalSize: totalSize && totalSize !== 'Unknown' ? totalSize : undefined,
+      speed: rawSpeed && rawSpeed !== 'Unknown' ? rawSpeed : undefined,
+      eta: rawEta && rawEta !== 'Unknown' ? rawEta : undefined,
+    };
+  }
+
+  const extractDest = line.match(EXTRACT_AUDIO_DEST_REGEX);
+  if (extractDest) {
+    return {
+      type: 'destination',
+      destination: extractDest[1].trim(),
+      stageDetail: 'ExtractAudio',
+    };
+  }
+
+  const mergerDest = line.match(MERGER_DEST_REGEX);
+  if (mergerDest) {
+    return {
+      type: 'destination',
+      destination: mergerDest[1].trim(),
+      stageDetail: 'Merger',
+    };
+  }
+
+  const downloadDest = line.match(DESTINATION_REGEX);
+  if (downloadDest) {
+    return {
+      type: 'destination',
+      destination: downloadDest[1].trim(),
+    };
+  }
+
+  const postMatch = line.match(POSTPROCESS_STAGE_REGEX);
+  if (postMatch) {
+    return {
+      type: 'postprocess',
+      stageDetail: postMatch[1],
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Sanitizes a playlist title into a safe macOS folder name.
+ */
+export function sanitizeFolderName(name: string): string {
+  const cleaned = name
+    .replace(/[/\\:?*"<>|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  return cleaned || 'Playlist';
+}
+
+/**
+ * Sanitizes a subtitle language filter string (e.g. "es,en" -> "es,en").
+ */
+export function sanitizeSubtitleLangs(input: string): string {
+  const cleaned = input
+    .split(',')
+    .map((s) => s.trim().replace(/[^a-zA-Z0-9._*-]/g, ''))
+    .filter(Boolean);
+  return cleaned.length > 0 ? cleaned.join(',') : 'es,en';
+}
+
+/**
+ * Builds the exact yt-dlp CLI argument array for a download job.
+ */
+export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir }: BuildArgsInput): string[] {
+  const args: string[] = [
+    '--newline',
+    '--no-color',
+    '--no-playlist',
+    '--continue',
+    '--progress-template',
+    'download:PULLFLOW_PROGRESS|%(progress._percent_str)s|%(progress._total_bytes_str)s|%(progress._speed_str)s|%(progress._eta_str)s',
+    '--print',
+    'after_move:PULLFLOW_FILE:%(filepath)s',
+  ];
+
+  if (ffmpegDir) {
+    args.push('--ffmpeg-location', ffmpegDir);
+  }
+
+  const outputTemplate =
+    options.autoNumbering && typeof playlistIndex === 'number' && playlistIndex > 0
+      ? `${String(playlistIndex).padStart(2, '0')} - %(title).180B.%(ext)s`
+      : '%(title).180B.%(ext)s';
+
+  args.push('-P', options.outputDir);
+  args.push('-o', outputTemplate);
+
+  // Trim range (start / end time using ffmpeg via yt-dlp --download-sections)
+  if (options.trimEnabled) {
+    const startSec = timecodeToSeconds(options.trimStart);
+    const endSec = timecodeToSeconds(options.trimEnd);
+    const startValid = startSec !== null;
+    const endValid = endSec !== null;
+    if ((startValid || endValid) && (!startValid || !endValid || endSec > startSec)) {
+      const startPart = startValid ? options.trimStart.trim() : '0:00';
+      const endPart = endValid ? options.trimEnd.trim() : 'inf';
+      args.push('--download-sections', `*${startPart}-${endPart}`);
+      args.push('--force-keyframes-at-cuts');
+    }
+  }
+
+  if (options.mode === 'audio') {
+    args.push('-x', '--audio-format', options.audioFormat);
+
+    if (options.audioFormat === 'mp3') {
+      args.push('--audio-quality', '320K');
+    } else if (options.audioFormat === 'flac' || options.audioFormat === 'm4a') {
+      args.push('--audio-quality', '0');
+    }
+
+    if (options.embedMetadata) {
+      args.push('--embed-metadata');
+    }
+
+    // WAV containers do not support native thumbnail embedding in yt-dlp/ffmpeg
+    if (options.embedThumbnail && options.audioFormat !== 'wav') {
+      args.push('--embed-thumbnail', '--convert-thumbnails', 'jpg');
+    }
+
+    if (options.normalizeAudio) {
+      args.push('--postprocessor-args', 'ExtractAudio+ffmpeg:-af loudnorm=I=-14:TP=-1.0:LRA=11');
+    }
+  } else {
+    // Video mode
+    const formatSelectorMap: Record<DownloadOptions['videoQuality'], string> = {
+      '2160p': 'bestvideo[height<=2160]+bestaudio/best[height<=2160]/best',
+      '1080p': 'bestvideo[height<=1080]+bestaudio/best[height<=1080]/best',
+      '720p': 'bestvideo[height<=720]+bestaudio/best[height<=720]/best',
+      best: 'bestvideo+bestaudio/best',
+    };
+
+    args.push('-f', formatSelectorMap[options.videoQuality]);
+    args.push('--merge-output-format', options.videoFormat);
+
+    if (options.videoFormat === 'mp4') {
+      args.push('-S', 'ext:mp4:m4a');
+    }
+
+    if (options.embedMetadata) {
+      args.push('--embed-metadata');
+    }
+
+    if (options.subtitleMode === 'embed') {
+      const langs = sanitizeSubtitleLangs(options.subtitleLangs);
+      args.push('--write-subs', '--write-auto-subs', '--sub-langs', langs, '--embed-subs');
+    } else if (options.subtitleMode === 'srt') {
+      const langs = sanitizeSubtitleLangs(options.subtitleLangs);
+      args.push('--write-subs', '--write-auto-subs', '--sub-langs', langs, '--convert-subs', 'srt');
+    }
+  }
+
+  args.push('--', url);
+  return args;
+}

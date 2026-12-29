@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="es" class="dark scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PullFlow — Local-first DJ Audio &amp; 4K Video Downloader for macOS</title>
+    <meta
+      name="description"
+      content="Descargador moderno, local-first y open source para macOS. Audio DJ en MP3 320k, FLAC, WAV, M4A con carátulas e ID3, playlists inteligentes y video 4K."
+    />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <style>
+      :root {
+        --bg: #0a0b10;
+        --surface: #12141c;
+        --surface-2: #181b26;
+        --border: rgba(255, 255, 255, 0.08);
+        --text: #f4f4f6;
+        --muted: #9ca3af;
+        --violet: #8b5cf6;
+        --fuchsia: #d946ef;
+        --cyan: #22d3ee;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      .glow {
+        position: fixed;
+        top: -160px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 820px;
+        height: 440px;
+        background: radial-gradient(ellipse at center, rgba(139, 92, 246, 0.22), rgba(217, 70, 239, 0.08) 45%, transparent 72%);
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .container {
+        position: relative;
+        z-index: 1;
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* Nav */
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        backdrop-filter: blur(18px);
+        background: rgba(10, 11, 16, 0.72);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .nav-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 64px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: #fff;
+        font-weight: 650;
+        font-size: 16px;
+        letter-spacing: -0.02em;
+      }
+
+      .brand img {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .nav-links a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 13.5px;
+        font-weight: 500;
+        transition: color 0.15s;
+      }
+
+      .nav-links a:hover {
+        color: #fff;
+      }
+
+      .lang-btn {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid var(--border);
+        color: #e4e4e7;
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+
+      .lang-btn:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+
+      /* Hero */
+      .hero {
+        padding: 84px 0 64px;
+        text-align: center;
+      }
+
+      .hero-logo {
+        width: 88px;
+        height: 88px;
+        border-radius: 22px;
+        box-shadow: 0 20px 60px rgba(139, 92, 246, 0.35);
+        margin-bottom: 24px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(139, 92, 246, 0.35);
+        background: rgba(139, 92, 246, 0.12);
+        color: #ddd6fe;
+        font-size: 12.5px;
+        font-weight: 500;
+        margin-bottom: 20px;
+      }
+
+      h1 {
+        font-size: clamp(36px, 6vw, 58px);
+        line-height: 1.08;
+        letter-spacing: -0.035em;
+        font-weight: 750;
+        max-width: 780px;
+        margin: 0 auto 18px;
+        background: linear-gradient(180deg, #ffffff 30%, #c4b5fd 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .hero-sub {
+        font-size: 17px;
+        color: var(--muted);
+        max-width: 580px;
+        margin: 0 auto 32px;
+      }
+
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 13px 22px;
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: transform 0.15s, filter 0.15s, background 0.15s;
+      }
+
+      .btn:hover {
+        transform: translateY(-1px);
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, var(--violet), var(--fuchsia));
+        color: #fff;
+        box-shadow: 0 12px 32px rgba(139, 92, 246, 0.35);
+      }
+
+      .btn-primary:hover {
+        filter: brightness(1.1);
+      }
+
+      .btn-secondary {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        color: #f4f4f6;
+      }
+
+      .btn-secondary:hover {
+        background: rgba(255, 255, 255, 0.09);
+      }
+
+      .btn-polar {
+        background: rgba(217, 70, 239, 0.12);
+        border: 1px solid rgba(217, 70, 239, 0.35);
+        color: #f5d0fe;
+      }
+
+      .btn-polar:hover {
+        background: rgba(217, 70, 239, 0.22);
+      }
+
+      /* App Preview Mockup */
+      .preview-wrap {
+        margin: 56px auto 0;
+        max-width: 460px;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: #14161e;
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(139, 92, 246, 0.15);
+        overflow: hidden;
+        text-align: left;
+      }
+
+      .mock-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 14px;
+        background: #191b24;
+        border-bottom: 1px solid var(--border);
+        font-size: 12px;
+        color: #d4d4d8;
+      }
+
+      .dots {
+        display: flex;
+        gap: 6px;
+      }
+
+      .dots span {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+      }
+
+      .mock-body {
+        padding: 36px 24px 28px;
+        text-align: center;
+      }
+
+      .mock-input {
+        margin: 18px auto 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #0e1016;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 12px;
+        color: #71717a;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      .mock-go {
+        background: var(--violet);
+        color: #fff;
+        padding: 4px 10px;
+        border-radius: 7px;
+        font-family: inherit;
+        font-weight: 600;
+      }
+
+      .mock-pills {
+        margin-top: 18px;
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .mock-pills span {
+        font-size: 11px;
+        padding: 4px 10px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.05);
+        color: #a1a1aa;
+      }
+
+      .mock-pills span.active {
+        background: rgba(139, 92, 246, 0.22);
+        color: #ede9fe;
+        font-weight: 600;
+      }
+
+      /* Sections */
+      section {
+        padding: 64px 0;
+      }
+
+      .section-title {
+        text-align: center;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        margin-bottom: 10px;
+      }
+
+      .section-sub {
+        text-align: center;
+        color: var(--muted);
+        font-size: 15px;
+        max-width: 560px;
+        margin: 0 auto 40px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 24px;
+        transition: border-color 0.2s, transform 0.2s;
+      }
+
+      .card:hover {
+        border-color: rgba(139, 92, 246, 0.35);
+        transform: translateY(-2px);
+      }
+
+      .card-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(139, 92, 246, 0.14);
+        color: #c4b5fd;
+        font-size: 18px;
+        margin-bottom: 14px;
+      }
+
+      .card h3 {
+        font-size: 16px;
+        font-weight: 650;
+        margin-bottom: 8px;
+      }
+
+      .card p {
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+
+      /* Code block */
+      .code-box {
+        background: #0d0f16;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px 20px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 13px;
+        color: #a5f3fc;
+        overflow-x: auto;
+        margin-top: 16px;
+      }
+
+      /* Support Banner */
+      .support-card {
+        background: linear-gradient(135deg, rgba(139, 92, 246, 0.14), rgba(217, 70, 239, 0.1), rgba(18, 20, 28, 0.9));
+        border: 1px solid rgba(217, 70, 239, 0.3);
+        border-radius: 22px;
+        padding: 40px 28px;
+        text-align: center;
+      }
+
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 28px 0 40px;
+        text-align: center;
+        font-size: 13px;
+        color: #71717a;
+      }
+
+      footer a {
+        color: #a1a1aa;
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        color: #fff;
+      }
+
+      @media (max-width: 640px) {
+        .nav-links a.hide-sm {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="glow"></div>
+
+    <nav>
+      <div class="container nav-inner">
+        <a href="#" class="brand">
+          <img src="./icon.png" alt="PullFlow" />
+          <span>PullFlow</span>
+        </a>
+        <div class="nav-links">
+          <a href="#how" class="hide-sm" data-i18n="navHow">Cómo funciona</a>
+          <a href="#features" class="hide-sm" data-i18n="navFeatures">Funciones</a>
+          <a href="#download" class="hide-sm" data-i18n="navDownload">Descargar</a>
+          <a href="#support" class="hide-sm" data-i18n="navSupport">Apoyar</a>
+          <button id="langToggle" class="lang-btn" type="button">EN</button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container">
+      <!-- Hero -->
+      <header class="hero">
+        <img src="./icon.png" alt="PullFlow macOS App Icon" class="hero-logo" />
+        <div>
+          <span class="pill" data-i18n="badge">Open Source • macOS 12+ • 100% Local y Privado</span>
+        </div>
+        <h1 data-i18n="heroTitle">Audio DJ y Video 4K en tu Mac. Sin fricción.</h1>
+        <p class="hero-sub" data-i18n="heroSub">
+          Pega o suelta cualquier enlace de YouTube, playlists, SoundCloud o Vimeo. Sin suscripciones, sin rastreo y sin tocar la Terminal.
+        </p>
+
+        <div class="cta-row">
+          <a
+            href="https://github.com/matiashenaol/pullflow/releases/latest"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-primary"
+            data-i18n="ctaDownload"
+          >
+            ⬇ Descargar para macOS (.dmg)
+          </a>
+          <a
+            href="https://github.com/matiashenaol/pullflow"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-secondary"
+            data-i18n="ctaGithub"
+          >
+            Ver código en GitHub
+          </a>
+          <a
+            href="https://buy.polar.sh/polar_cl_maLxVPh5NOD1UNKFMwbmtbJoItJv12dW4c7rG12hxRp"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-polar"
+            data-i18n="ctaPolar"
+          >
+            ♥ Apoyar en Polar.sh
+          </a>
+        </div>
+
+        <!-- Compact App Mockup -->
+        <div class="preview-wrap">
+          <div class="mock-bar">
+            <div class="dots">
+              <span style="background: #ff5f56"></span>
+              <span style="background: #ffbd2e"></span>
+              <span style="background: #27c93f"></span>
+            </div>
+            <span>PullFlow</span>
+            <span style="opacity: 0.5">⚙</span>
+          </div>
+          <div class="mock-body">
+            <div style="font-size: 18px; font-weight: 650; color: #fff" data-i18n="mockTitle">
+              Pega o suelta una URL
+            </div>
+            <div style="font-size: 12px; color: #9ca3af; margin-top: 4px" data-i18n="mockSub">
+              YouTube, Playlists, SoundCloud, Vimeo y +1,000 sitios
+            </div>
+            <div class="mock-input">
+              <span>https://youtube.com/playlist?list=…</span>
+              <span class="mock-go">→</span>
+            </div>
+            <div class="mock-pills">
+              <span class="active">MP3 320k</span>
+              <span>FLAC</span>
+              <span>WAV</span>
+              <span>M4A</span>
+              <span>4K MP4</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- How it works -->
+      <section id="how">
+        <h2 class="section-title" data-i18n="howTitle">Cómo funciona</h2>
+        <p class="section-sub" data-i18n="howSub">
+          Diseñada para que cualquier persona descargue música o video en segundos, sin configuraciones complejas.
+        </p>
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-icon">1</div>
+            <h3 data-i18n="step1Title">Pega o arrastra el enlace</h3>
+            <p data-i18n="step1Desc">
+              Arrastra una URL desde Safari/Chrome o deja que la detección del portapapeles la capture por ti.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">2</div>
+            <h3 data-i18n="step2Title">Elige Audio DJ o Video</h3>
+            <p data-i18n="step2Desc">
+              Cambia con un clic entre MP3 320k, FLAC, WAV, M4A o Video hasta 4K. Si es una playlist, elige exactamente qué pistas bajar.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">3</div>
+            <h3 data-i18n="step3Title">Listo en tu Finder</h3>
+            <p data-i18n="step3Desc">
+              Metadatos ID3, carátulas y normalización aplicados automáticamente en local. Abre tus archivos en Finder al instante.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section id="features">
+        <h2 class="section-title" data-i18n="featTitle">Simple por fuera, potente por dentro</h2>
+        <p class="section-sub" data-i18n="featSub">
+          Todo lo que necesitas para tus sets de DJ y tu biblioteca offline, organizado sin desorden.
+        </p>
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-icon">🎵</div>
+            <h3 data-i18n="f1Title">Audio calidad DJ</h3>
+            <p data-i18n="f1Desc">
+              MP3 320 kbps, FLAC sin pérdida, WAV PCM y M4A con artista, título, álbum y carátula incrustada automáticamente.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🎚️</div>
+            <h3 data-i18n="f2Title">Normalización y recorte</h3>
+            <p data-i18n="f2Desc">
+              Normalización EBU R128 (-14 LUFS) y recorte exacto de inicio/fin impulsado por ffmpeg desde Preferencias.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">📋</div>
+            <h3 data-i18n="f3Title">Playlists inteligentes</h3>
+            <p data-i18n="f3Desc">
+              Filtra canciones, selecciona con checkboxes, numera pistas (01, 02…) y guárdalas en una carpeta con el nombre de la playlist.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🎬</div>
+            <h3 data-i18n="f4Title">Video 4K y subtítulos</h3>
+            <p data-i18n="f4Desc">
+              Descarga en 4K, 1080p, 720p o máxima calidad en MP4/MKV, con subtítulos incrustados o en archivo .SRT.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">⚡</div>
+            <h3 data-i18n="f5Title">Cero Terminal requerida</h3>
+            <p data-i18n="f5Desc">
+              PullFlow prepara su motor local automáticamente al abrir por primera vez y permite actualizarlo con un botón.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🔒</div>
+            <h3 data-i18n="f6Title">Local-first y privado</h3>
+            <p data-i18n="f6Desc">
+              Sin servidores intermedios, sin cuentas, sin telemetría. Todo ocurre directamente en tu Mac bajo licencia MIT.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download -->
+      <section id="download">
+        <div class="card" style="padding: 32px; text-align: center">
+          <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 8px" data-i18n="dlTitle">
+            Descarga e instalación en macOS
+          </h2>
+          <p style="font-size: 14px; color: var(--muted); max-width: 560px; margin: 0 auto 24px" data-i18n="dlDesc">
+            Sin Terminal ni comandos. Descarga el instalador .dmg para tu Mac, arrastra PullFlow a Aplicaciones y ábrelo.
+          </p>
+          <div class="cta-row">
+            <a
+              href="https://github.com/matiashenaol/pullflow/releases/download/v1.0.0/PullFlow-1.0.0-arm64.dmg"
+              class="btn btn-primary"
+              data-i18n="dlArm"
+            >
+              ⬇ Mac Apple Silicon (M1–M4) .dmg
+            </a>
+            <a
+              href="https://github.com/matiashenaol/pullflow/releases/download/v1.0.0/PullFlow-1.0.0.dmg"
+              class="btn btn-secondary"
+              data-i18n="dlIntel"
+            >
+              ⬇ Mac Intel (x64) .dmg
+            </a>
+          </div>
+          <p style="font-size: 12px; color: #71717a; margin-top: 18px" data-i18n="dlGatekeeper">
+            Nota: Al ser una app open source gratuita sin firma de pago de Apple, la primera vez puedes abrirla con clic derecho → Abrir.
+          </p>
+        </div>
+      </section>
+
+      <!-- Support -->
+      <section id="support">
+        <div class="support-card">
+          <h2 style="font-size: 26px; font-weight: 700; margin-bottom: 10px" data-i18n="supTitle">
+            Apoya el desarrollo open source
+          </h2>
+          <p style="color: #d4d4d8; font-size: 15px; max-width: 540px; margin: 0 auto 24px" data-i18n="supDesc">
+            PullFlow es 100% gratuito, sin anuncios y sin suscripciones. Si te ahorra horas preparando playlists o videos, puedes apoyar el proyecto en Polar.sh o contribuir en GitHub.
+          </p>
+          <div class="cta-row">
+            <a
+              href="https://buy.polar.sh/polar_cl_maLxVPh5NOD1UNKFMwbmtbJoItJv12dW4c7rG12hxRp"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary"
+              data-i18n="ctaPolar"
+            >
+              ♥ Apoyar en Polar.sh
+            </a>
+            <a
+              href="https://github.com/matiashenaol/pullflow"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-secondary"
+              data-i18n="ctaContribute"
+            >
+              Contribuir en GitHub
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container">
+        PullFlow • MIT License •
+        <a href="https://github.com/matiashenaol/pullflow" target="_blank" rel="noopener noreferrer">GitHub</a>
+        •
+        <a href="https://buy.polar.sh/polar_cl_maLxVPh5NOD1UNKFMwbmtbJoItJv12dW4c7rG12hxRp" target="_blank" rel="noopener noreferrer">Polar.sh</a>
+      </div>
+    </footer>
+
+    <script>
+      const copy = {
+        es: {
+          navHow: 'Cómo funciona',
+          navFeatures: 'Funciones',
+          navDownload: 'Descargar',
+          navSupport: 'Apoyar',
+          badge: 'Open Source • macOS 12+ • 100% Local y Privado',
+          heroTitle: 'Audio DJ y Video 4K en tu Mac. Sin fricción.',
+          heroSub:
+            'Pega o suelta cualquier enlace de YouTube, playlists, SoundCloud o Vimeo. Sin suscripciones, sin rastreo y sin tocar la Terminal.',
+          ctaDownload: '⬇ Descargar para macOS (.dmg)',
+          ctaGithub: 'Ver código en GitHub',
+          ctaPolar: '♥ Apoyar en Polar.sh',
+          ctaContribute: 'Contribuir en GitHub',
+          mockTitle: 'Pega o suelta una URL',
+          mockSub: 'YouTube, Playlists, SoundCloud, Vimeo y +1,000 sitios',
+          howTitle: 'Cómo funciona',
+          howSub: 'Diseñada para que cualquier persona descargue música o video en segundos, sin configuraciones complejas.',
+          step1Title: 'Pega o arrastra el enlace',
+          step1Desc: 'Arrastra una URL desde Safari/Chrome o deja que la detección del portapapeles la capture por ti.',
+          step2Title: 'Elige Audio DJ o Video',
+          step2Desc:
+            'Cambia con un clic entre MP3 320k, FLAC, WAV, M4A o Video hasta 4K. Si es una playlist, elige exactamente qué pistas bajar.',
+          step3Title: 'Listo en tu Finder',
+          step3Desc:
+            'Metadatos ID3, carátulas y normalización aplicados automáticamente en local. Abre tus archivos en Finder al instante.',
+          featTitle: 'Simple por fuera, potente por dentro',
+          featSub: 'Todo lo que necesitas para tus sets de DJ y tu biblioteca offline, organizado sin desorden.',
+          f1Title: 'Audio calidad DJ',
+          f1Desc: 'MP3 320 kbps, FLAC sin pérdida, WAV PCM y M4A con artista, título, álbum y carátula incrustada automáticamente.',
+          f2Title: 'Normalización y recorte',
+          f2Desc: 'Normalización EBU R128 (-14 LUFS) y recorte exacto de inicio/fin impulsado por ffmpeg desde Preferencias.',
+          f3Title: 'Playlists inteligentes',
+          f3Desc: 'Filtra canciones, selecciona con checkboxes, numera pistas (01, 02…) y guárdalas en una carpeta con el nombre de la playlist.',
+          f4Title: 'Video 4K y subtítulos',
+          f4Desc: 'Descarga en 4K, 1080p, 720p o máxima calidad en MP4/MKV, con subtítulos incrustados o en archivo .SRT.',
+          f5Title: 'Cero Terminal requerida',
+          f5Desc: 'PullFlow prepara su motor local automáticamente al abrir por primera vez y permite actualizarlo con un botón.',
+          f6Title: 'Local-first y privado',
+          f6Desc: 'Sin servidores intermedios, sin cuentas, sin telemetría. Todo ocurre directamente en tu Mac bajo licencia MIT.',
+          dlTitle: 'Descarga e instalación en macOS',
+          dlDesc: 'Sin Terminal ni comandos. Descarga el instalador .dmg para tu Mac, arrastra PullFlow a Aplicaciones y ábrelo.',
+          dlArm: '⬇ Mac Apple Silicon (M1–M4) .dmg',
+          dlIntel: '⬇ Mac Intel (x64) .dmg',
+          dlGatekeeper: 'Nota: Al ser una app open source gratuita sin firma de pago de Apple, la primera vez puedes abrirla con clic derecho → Abrir.',
+          supTitle: 'Apoya el desarrollo open source',
+          supDesc:
+            'PullFlow es 100% gratuito, sin anuncios y sin suscripciones. Si te ahorra horas preparando playlists o videos, puedes apoyar el proyecto en Polar.sh o contribuir en GitHub.',
+        },
+        en: {
+          navHow: 'How it works',
+          navFeatures: 'Features',
+          navDownload: 'Download',
+          navSupport: 'Support',
+          badge: 'Open Source • macOS 12+ • 100% Local & Private',
+          heroTitle: 'DJ Audio & 4K Video on your Mac. Effortlessly.',
+          heroSub:
+            'Paste or drop any link from YouTube, playlists, SoundCloud, or Vimeo. No subscriptions, no tracking, and zero Terminal setup.',
+          ctaDownload: '⬇ Download for macOS (.dmg)',
+          ctaGithub: 'View on GitHub',
+          ctaPolar: '♥ Support on Polar.sh',
+          ctaContribute: 'Contribute on GitHub',
+          mockTitle: 'Paste or drop a URL',
+          mockSub: 'YouTube, Playlists, SoundCloud, Vimeo & 1,000+ sites',
+          howTitle: 'How it works',
+          howSub: 'Designed so anyone can download music or video in seconds without complex configuration.',
+          step1Title: 'Paste or drop a link',
+          step1Desc: 'Drag a URL straight from Safari or Chrome, or let automatic clipboard detection catch it for you.',
+          step2Title: 'Pick DJ Audio or Video',
+          step2Desc:
+            'Switch in one click between MP3 320k, FLAC, WAV, M4A, or 4K Video. For playlists, pick the exact tracks you want.',
+          step3Title: 'Ready in Finder',
+          step3Desc:
+            'ID3 metadata, cover art, and loudness normalization are applied locally. Reveal your files in Finder immediately.',
+          featTitle: 'Simple outside, powerful inside',
+          featSub: 'Everything you need for DJ sets and offline libraries, neatly tucked away without clutter.',
+          f1Title: 'DJ-grade audio',
+          f1Desc: 'MP3 320 kbps, lossless FLAC, PCM WAV, and M4A with automatic artist, title, album, and cover art embedding.',
+          f2Title: 'Normalization & trim',
+          f2Desc: 'EBU R128 loudness normalization (-14 LUFS) and exact start/end trimming powered by ffmpeg in Preferences.',
+          f3Title: 'Smart playlists',
+          f3Desc: 'Filter tracks, select with checkboxes, auto-number files (01, 02…), and save into a dedicated playlist folder.',
+          f4Title: '4K video & subtitles',
+          f4Desc: 'Download 4K, 1080p, 720p, or best available in MP4/MKV, with embedded or .SRT subtitles.',
+          f5Title: 'Zero Terminal required',
+          f5Desc: 'PullFlow automatically sets up its local engine on first launch and lets you update it with one click.',
+          f6Title: 'Local-first & private',
+          f6Desc: 'No middleman servers, no accounts, no telemetry. Everything runs directly on your Mac under the MIT license.',
+          dlTitle: 'Download & install on macOS',
+          dlDesc: 'Zero Terminal commands. Download the .dmg installer for your Mac, drag PullFlow to Applications, and open it.',
+          dlArm: '⬇ Apple Silicon (M1–M4) .dmg',
+          dlIntel: '⬇ Intel Mac (x64) .dmg',
+          dlGatekeeper: 'Note: Since PullFlow is a free, unsigned open-source app, right-click → Open the first time you launch it.',
+          supTitle: 'Support open-source development',
+          supDesc:
+            'PullFlow is 100% free, ad-free, and subscription-free. If it saves you time preparing playlists or videos, support it on Polar.sh or contribute on GitHub.',
+        },
+      };
+
+      let currentLang = 'es';
+      const toggleBtn = document.getElementById('langToggle');
+
+      toggleBtn.addEventListener('click', () => {
+        currentLang = currentLang === 'es' ? 'en' : 'es';
+        document.documentElement.lang = currentLang;
+        toggleBtn.textContent = currentLang === 'es' ? 'EN' : 'ES';
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (copy[currentLang][key]) {
+            el.textContent = copy[currentLang][key];
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

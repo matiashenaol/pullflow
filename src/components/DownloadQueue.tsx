@@ -24,6 +24,7 @@ interface DownloadQueueProps {
   onRemove: (id: string) => void;
   onReveal: (filePath: string) => void;
   onClearCompleted: () => void;
+  onOpenSettings: () => void;
 }
 
 export const DownloadQueue: React.FC<DownloadQueueProps> = ({
@@ -36,6 +37,7 @@ export const DownloadQueue: React.FC<DownloadQueueProps> = ({
   onRemove,
   onReveal,
   onClearCompleted,
+  onOpenSettings,
 }) => {
   const hasClearable = queue.some(
     (item) => item.status === 'completed' || item.status === 'cancelled'
@@ -250,9 +252,24 @@ export const DownloadQueue: React.FC<DownloadQueueProps> = ({
                   </div>
 
                   {item.error && (
-                    <p className="mt-1.5 truncate rounded bg-rose-500/10 px-2 py-1 text-[10px] text-rose-300" title={item.error}>
-                      {item.error}
-                    </p>
+                    <div className="mt-1.5 rounded bg-rose-500/10 px-2 py-1 text-[10px] text-rose-300">
+                      {/sign in to confirm|not a bot|cookies/i.test(item.error) ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span>{t.queue.youtubeAuthHint}</span>
+                          <button
+                            type="button"
+                            onClick={onOpenSettings}
+                            className="shrink-0 rounded bg-violet-500/25 px-2 py-0.5 font-medium text-violet-100 hover:bg-violet-500/40"
+                          >
+                            {t.queue.openPrefs}
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="truncate" title={item.error}>
+                          {item.error}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

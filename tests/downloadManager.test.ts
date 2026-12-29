@@ -61,6 +61,13 @@ describe('DownloadManager concurrency guard', () => {
 
     expect(fetchingCount).toBe(2);
     expect(queuedCount).toBe(48);
+    // Preserves exact YouTube playlist order (Track 1, Track 2 at the top and starting first)
+    expect(snapshot[0].title).toBe('Track 1');
+    expect(snapshot[0].status).toBe('fetching');
+    expect(snapshot[1].title).toBe('Track 2');
+    expect(snapshot[1].status).toBe('fetching');
+    expect(snapshot[2].title).toBe('Track 3');
+    expect(snapshot[2].status).toBe('queued');
     // 2 items * 2 detectBinary calls (yt-dlp + ffmpeg) = 4, NOT 100
     expect(detectCalls).toBe(4);
 

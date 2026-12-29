@@ -22,6 +22,7 @@ import {
 import type {
   AppSettings,
   AudioFormat,
+  CookieBrowser,
   DependencyStatus,
   InstallProgressEvent,
   Language,
@@ -167,6 +168,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Browser Session (YouTube cookies) */}
+            <div className="rounded-xl border border-white/[0.07] bg-[#111218] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-zinc-200">{t.settings.cookiesBrowser}</span>
+                <select
+                  value={settings.cookiesBrowser}
+                  onChange={(e) =>
+                    onUpdateSettings({ cookiesBrowser: e.target.value as CookieBrowser })
+                  }
+                  className="rounded-lg border border-white/10 bg-[#181922] px-2.5 py-1 text-xs text-white outline-none"
+                >
+                  <option value="none">{t.settings.cookiesNone}</option>
+                  <option value="chrome">Google Chrome</option>
+                  <option value="safari">Safari</option>
+                  <option value="brave">Brave</option>
+                  <option value="edge">Microsoft Edge</option>
+                  <option value="firefox">Firefox</option>
+                </select>
+              </div>
+              <p className="mt-1 text-[10px] text-zinc-500">{t.settings.cookiesBrowserDesc}</p>
             </div>
 
             {/* Toggles */}

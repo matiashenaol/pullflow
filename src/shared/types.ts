@@ -10,6 +10,8 @@ export type VideoFormat = 'mp4' | 'mkv';
 
 export type SubtitleMode = 'none' | 'embed' | 'srt';
 
+export type CookieBrowser = 'none' | 'chrome' | 'safari' | 'brave' | 'edge' | 'firefox';
+
 export type PlatformId =
   | 'youtube'
   | 'soundcloud'
@@ -37,6 +39,7 @@ export interface DownloadOptions {
   outputDir: string;
   autoNumbering: boolean;
   savePlaylistInSubfolder?: boolean;
+  cookiesBrowser?: CookieBrowser;
 }
 
 export interface PlaylistEntry {
@@ -137,6 +140,7 @@ export interface AppSettings {
   subtitleLangs: string;
   autoNumbering: boolean;
   savePlaylistInSubfolder: boolean;
+  cookiesBrowser: CookieBrowser;
 }
 
 export interface PullFlowBridge {
@@ -146,7 +150,7 @@ export interface PullFlowBridge {
   updateYtdlp: () => Promise<{ success: boolean; message: string; status: DependencyStatus }>;
   getDefaultDownloadDir: () => Promise<string>;
   chooseDirectory: (currentDir?: string) => Promise<string | null>;
-  probeUrl: (url: string) => Promise<ProbeResult>;
+  probeUrl: (url: string, cookiesBrowser?: CookieBrowser) => Promise<ProbeResult>;
   enqueueDownloads: (items: EnqueueRequest[]) => Promise<QueueItem[]>;
   getQueue: () => Promise<QueueItem[]>;
   pauseDownload: (id: string) => Promise<void>;

@@ -83,7 +83,7 @@ export class DownloadManager {
     this.processQueue();
   }
 
-  public async probeUrl(rawUrl: string): Promise<ProbeResult> {
+  public async probeUrl(rawUrl: string, cookiesBrowser?: string): Promise<ProbeResult> {
     const validation = validateMediaUrl(rawUrl);
     if (!validation.valid || !validation.url) {
       throw new Error(`Invalid URL: ${validation.reason || 'INVALID_FORMAT'}`);
@@ -95,7 +95,11 @@ export class DownloadManager {
     }
 
     const url = validation.url;
-    const args = ['--flat-playlist', '--dump-single-json', '--no-warnings', '--ignore-errors', '--', url];
+    const args = ['--flat-playlist', '--dump-single-json', '--no-warnings', '--ignore-errors'];
+    if (cookiesBrowser && cookiesBrowser !== 'none') {
+      args.push('--cookies-from-browser', cookiesBrowser);
+    }
+    args.push('--', url);
 
     const jsonText = await new Promise<string>((resolve, reject) => {
       const child = spawn(ytdlp.path!, args, {
@@ -202,7 +206,7 @@ export class DownloadManager {
         createdAt: Date.now(),
       };
 
-      this.queue.unshift(item);
+      this.queue.push(item);
       added.push(item);
     }
 
@@ -363,8 +367,8 @@ export class DownloadManager {
 
   private processQueue(): void {
     while (this.getRunningUnpausedCount() < this.maxConcurrency) {
-      // Pick oldest queued item (queue has newest at index 0)
-      const next = [...this.queue].reverse().find((item) => item.status === 'queued');
+      // Pick the first queued item in playlist order (top-to-bottom)
+      const next = this.queue.find((item) => item.status === 'queued');
       if (!next) break;
       // Reserve slot synchronously BEFORE async startItem runs so playlists never flood processes
       this.startingIds.add(next.id);

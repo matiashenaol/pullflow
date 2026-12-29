@@ -49,6 +49,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   subtitleLangs: 'es,en',
   autoNumbering: true,
   savePlaylistInSubfolder: true,
+  cookiesBrowser: 'none',
 };
 
 function loadInitialSettings(): AppSettings {
@@ -101,6 +102,7 @@ export default function App() {
     outputDir: settings.outputDir,
     autoNumbering: settings.autoNumbering,
     savePlaylistInSubfolder: settings.savePlaylistInSubfolder,
+    cookiesBrowser: settings.cookiesBrowser,
   };
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
@@ -220,7 +222,7 @@ export default function App() {
 
       setIsProbing(true);
       try {
-        const probe = await window.pullflow.probeUrl(validation.url);
+        const probe = await window.pullflow.probeUrl(validation.url, settings.cookiesBrowser);
         if (probe.isPlaylist && probe.entries.length > 0) {
           setActivePlaylist(probe);
         } else {
@@ -664,6 +666,7 @@ export default function App() {
               onRemove={(id) => void window.pullflow?.removeDownload(id)}
               onReveal={(filePath) => void window.pullflow?.revealInFinder(filePath)}
               onClearCompleted={() => void window.pullflow?.clearCompleted()}
+              onOpenSettings={() => setSettingsOpen(true)}
             />
           </div>
         )}

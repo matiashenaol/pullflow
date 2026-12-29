@@ -347,6 +347,10 @@ export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir }: Build
     args.push('--ffmpeg-location', ffmpegDir);
   }
 
+  if (options.cookiesBrowser && options.cookiesBrowser !== 'none') {
+    args.push('--cookies-from-browser', options.cookiesBrowser);
+  }
+
   const outputTemplate =
     options.autoNumbering && typeof playlistIndex === 'number' && playlistIndex > 0
       ? `${String(playlistIndex).padStart(2, '0')} - %(title).180B.%(ext)s`

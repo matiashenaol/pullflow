@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type {
   AppSettings,
+  AppUpdateInfo,
   AudioFormat,
   DependencyStatus,
   DownloadOptions,
@@ -31,7 +32,7 @@ import { DownloadQueue } from './components/DownloadQueue';
 import { SettingsModal } from './components/SettingsModal';
 import { AboutFooter } from './components/AboutFooter';
 
-const SETTINGS_STORAGE_KEY = 'pullflow:settings:v2';
+const SETTINGS_STORAGE_KEY = 'pullflow:settings:v3';
 
 const DEFAULT_SETTINGS: AppSettings = {
   language: 'es',
@@ -47,7 +48,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   videoFormat: 'mp4',
   subtitleMode: 'none',
   subtitleLangs: 'es,en',
-  autoNumbering: true,
+  autoNumbering: false,
   savePlaylistInSubfolder: true,
   cookiesBrowser: 'none',
 };
@@ -74,6 +75,9 @@ export default function App() {
   const [activePlaylist, setActivePlaylist] = useState<ProbeResult | null>(null);
 
   const [deps, setDeps] = useState<DependencyStatus | null>(null);
+  const [appUpdate, setAppUpdate] = useState<AppUpdateInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const [autoSetupState, setAutoSetupState] = useState<'idle' | 'running' | 'failed'>('idle');
   const [installingTool, setInstallingTool] = useState<'yt-dlp' | 'ffmpeg' | null>(null);
   const [installProgress, setInstallProgress] = useState<Record<string, InstallProgressEvent | undefined>>({});
@@ -139,11 +143,23 @@ export default function App() {
     }
   }, [runSilentEngineSetup]);
 
+  const checkAppUpdates = useCallback(async () => {
+    if (!window.pullflow) return;
+    setCheckingUpdate(true);
+    try {
+      const info = await window.pullflow.checkAppUpdates();
+      setAppUpdate(info);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, []);
+
   useEffect(() => {
     const api = window.pullflow;
     if (!api) return;
 
     void refreshDependencies();
+    void checkAppUpdates();
     void api.getQueue().then(setQueue);
 
     if (!settings.outputDir) {
@@ -165,7 +181,7 @@ export default function App() {
       offInstall();
       offClipboard();
     };
-  }, [refreshDependencies, settings.outputDir, updateSettings]);
+  }, [checkAppUpdates, refreshDependencies, settings.outputDir, updateSettings]);
 
   useEffect(() => {
     if (!window.pullflow) return;
@@ -388,6 +404,33 @@ export default function App() {
           >
             {t.setup.retry}
           </button>
+        </div>
+      )}
+
+      {/* App Update Banner (only shown when a newer GitHub Release exists) */}
+      {appUpdate?.updateAvailable && !updateBannerDismissed && (
+        <div className="relative z-20 mx-3.5 mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] text-emerald-200">
+          <span className="truncate font-medium">
+            {t.settings.updateAvailableBanner.replace('{version}', appUpdate.latestVersion)}
+          </span>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                handleOpenExternal(appUpdate.assetDownloadUrl || appUpdate.releaseUrl)
+              }
+              className="rounded-md bg-emerald-600 px-2.5 py-0.5 font-semibold text-white hover:bg-emerald-500"
+            >
+              {t.settings.downloadUpdate}
+            </button>
+            <button
+              type="button"
+              onClick={() => setUpdateBannerDismissed(true)}
+              className="rounded p-0.5 text-emerald-200/70 hover:text-white"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -717,6 +760,8 @@ export default function App() {
           trimStart={trimStart}
           trimEnd={trimEnd}
           deps={deps}
+          appUpdate={appUpdate}
+          checkingUpdate={checkingUpdate}
           installingTool={installingTool}
           installProgress={installProgress}
           onUpdateSettings={updateSettings}
@@ -729,6 +774,7 @@ export default function App() {
           onInstallDep={handleInstallDependency}
           onUpdateYtdlp={handleUpdateYtdlp}
           onRecheckDeps={refreshDependencies}
+          onCheckAppUpdates={() => void checkAppUpdates()}
           onOpenExternal={handleOpenExternal}
           onClose={() => setSettingsOpen(false)}
         />

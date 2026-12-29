@@ -11,6 +11,7 @@ const api: PullFlowBridge = {
   ensureDependencies: () => ipcRenderer.invoke('deps:ensure-ready'),
   installDependency: (tool) => ipcRenderer.invoke('deps:install', tool),
   updateYtdlp: () => ipcRenderer.invoke('deps:update-ytdlp'),
+  checkAppUpdates: () => ipcRenderer.invoke('app:check-updates'),
   getDefaultDownloadDir: () => ipcRenderer.invoke('app:default-download-dir'),
   chooseDirectory: (currentDir) => ipcRenderer.invoke('dialog:choose-dir', currentDir),
   probeUrl: (url, cookiesBrowser) => ipcRenderer.invoke('media:probe', url, cookiesBrowser),

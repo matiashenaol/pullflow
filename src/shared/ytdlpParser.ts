@@ -306,6 +306,29 @@ export function parseYtdlpProgressLine(rawLine: string): ParsedProgress | null {
 }
 
 /**
+ * Compares two semver strings (e.g. "v1.1.0" vs "1.0.0").
+ * Returns true if latest is strictly newer than current.
+ */
+export function isNewerVersion(latest: string, current: string): boolean {
+  const parse = (v: string) =>
+    v
+      .trim()
+      .replace(/^v/i, '')
+      .split('.')
+      .map((n) => Number.parseInt(n.replace(/[^0-9]/g, ''), 10) || 0);
+  const a = parse(latest);
+  const b = parse(current);
+  const len = Math.max(a.length, b.length, 3);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av > bv) return true;
+    if (av < bv) return false;
+  }
+  return false;
+}
+
+/**
  * Sanitizes a playlist title into a safe macOS folder name.
  */
 export function sanitizeFolderName(name: string): string {

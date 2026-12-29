@@ -21,6 +21,7 @@ import {
 } from '../config/app';
 import type {
   AppSettings,
+  AppUpdateInfo,
   AudioFormat,
   CookieBrowser,
   DependencyStatus,
@@ -40,6 +41,8 @@ interface SettingsModalProps {
   trimStart: string;
   trimEnd: string;
   deps: DependencyStatus | null;
+  appUpdate: AppUpdateInfo | null;
+  checkingUpdate: boolean;
   installingTool: 'yt-dlp' | 'ffmpeg' | null;
   installProgress: Record<string, InstallProgressEvent | undefined>;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
@@ -48,6 +51,7 @@ interface SettingsModalProps {
   onInstallDep: (tool: 'yt-dlp' | 'ffmpeg') => void;
   onUpdateYtdlp: () => void;
   onRecheckDeps: () => void;
+  onCheckAppUpdates: () => void;
   onOpenExternal: (url: string) => void;
   onClose: () => void;
 }
@@ -61,6 +65,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   trimStart,
   trimEnd,
   deps,
+  appUpdate,
+  checkingUpdate,
   installingTool,
   installProgress,
   onUpdateSettings,
@@ -69,6 +75,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onInstallDep,
   onUpdateYtdlp,
   onRecheckDeps,
+  onCheckAppUpdates,
   onOpenExternal,
   onClose,
 }) => {
@@ -508,9 +515,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            <p className="text-center text-[10px] text-zinc-500">
-              {APP_NAME} v{APP_VERSION} • {LICENSE_NAME} License
-            </p>
+            <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#111218] px-3 py-2.5">
+              <div>
+                <p className="text-[11px] font-medium text-zinc-200">
+                  {APP_NAME} v{APP_VERSION} • {LICENSE_NAME}
+                </p>
+                {appUpdate && (
+                  <p className="text-[10px] text-zinc-400">
+                    {appUpdate.updateAvailable
+                      ? t.settings.updateAvailableBanner.replace('{version}', appUpdate.latestVersion)
+                      : t.settings.upToDate}
+                  </p>
+                )}
+              </div>
+              {appUpdate?.updateAvailable ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenExternal(appUpdate.assetDownloadUrl || appUpdate.releaseUrl)
+                  }
+                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                >
+                  {t.settings.downloadUpdate}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={checkingUpdate}
+                  onClick={onCheckAppUpdates}
+                  className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-white/10 disabled:opacity-50"
+                >
+                  {checkingUpdate && <Loader2 className="h-3 w-3 animate-spin" />}
+                  {checkingUpdate ? t.settings.checkingUpdates : t.settings.checkAppUpdates}
+                </button>
+              )}
+            </div>
           </>
         )}
       </div>

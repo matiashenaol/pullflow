@@ -1,10 +1,113 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
 import fs from 'node:fs';
+import https from 'node:https';
+import os from 'node:os';
 import path from 'node:path';
-import type { EnqueueRequest, InstallProgressEvent, QueueItem } from '../src/shared/types';
-import { validateMediaUrl } from '../src/shared/ytdlpParser';
+import type { AppUpdateInfo, EnqueueRequest, InstallProgressEvent, QueueItem } from '../src/shared/types';
+import { isNewerVersion, validateMediaUrl } from '../src/shared/ytdlpParser';
 import { BinaryManager } from './services/binaryManager';
 import { DownloadManager } from './services/downloadManager';
+
+const GITHUB_RELEASES_API = 'https://api.github.com/repos/matiashenaol/pullflow/releases/latest';
+const GITHUB_RELEASES_PAGE = 'https://github.com/matiashenaol/pullflow/releases/latest';
+
+function fetchLatestGithubRelease(): Promise<{
+  tag_name?: string;
+  html_url?: string;
+  assets?: Array<{ name?: string; browser_download_url?: string }>;
+}> {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      GITHUB_RELEASES_API,
+      {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': `PullFlow/${app.getVersion()}`,
+        },
+      },
+      (res) => {
+        if ((res.statusCode || 0) < 200 || (res.statusCode || 0) >= 300) {
+          res.resume();
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        let body = '';
+        res.on('data', (chunk: Buffer) => {
+          body += chunk.toString('utf8');
+        });
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(body));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+    );
+    req.setTimeout(10000, () => req.destroy(new Error('Update check timed out')));
+    req.on('error', reject);
+  });
+}
+
+async function checkAppUpdates(): Promise<AppUpdateInfo> {
+  const currentVersion = app.getVersion();
+  try {
+    const release = await fetchLatestGithubRelease();
+    const latestTag = release.tag_name || `v${currentVersion}`;
+    const latestVersion = latestTag.replace(/^v/i, '');
+    const updateAvailable = isNewerVersion(latestVersion, currentVersion);
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+
+    let assetDownloadUrl: string | null = null;
+    if (process.platform === 'darwin') {
+      const targetSuffix = os.arch() === 'arm64' ? '-arm64.dmg' : '.dmg';
+      const match =
+        assets.find((a) =>
+          os.arch() === 'arm64'
+            ? a.name?.endsWith(targetSuffix)
+            : a.name?.endsWith('.dmg') && !a.name?.includes('arm64')
+        ) || assets.find((a) => a.name?.endsWith('.dmg'));
+      assetDownloadUrl = match?.browser_download_url || null;
+    } else if (process.platform === 'win32') {
+      const match = assets.find((a) => a.name?.includes('Setup') && a.name?.endsWith('.exe'));
+      assetDownloadUrl = match?.browser_download_url || null;
+    }
+
+    return {
+      currentVersion,
+      latestVersion,
+      updateAvailable,
+      releaseUrl: release.html_url || GITHUB_RELEASES_PAGE,
+      assetDownloadUrl,
+    };
+  } catch {
+    return {
+      currentVersion,
+      latestVersion: currentVersion,
+      updateAvailable: false,
+      releaseUrl: GITHUB_RELEASES_PAGE,
+      assetDownloadUrl: null,
+    };
+  }
+}
+
+async function maybeAutoUpdateYtdlpInBackground(): Promise<void> {
+  try {
+    const stampFile = path.join(app.getPath('userData'), 'last-ytdlp-update.json');
+    const now = Date.now();
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    if (fs.existsSync(stampFile)) {
+      const data = JSON.parse(fs.readFileSync(stampFile, 'utf8')) as { lastCheck?: number };
+      if (data.lastCheck && now - data.lastCheck < sevenDaysMs) return;
+    }
+    const status = await binaryManager.getStatus();
+    if (!status.ytdlp.installed) return;
+    fs.writeFileSync(stampFile, JSON.stringify({ lastCheck: now }));
+    await binaryManager.updateYtdlp();
+  } catch {
+    // Silent background check; ignore offline errors
+  }
+}
 
 let mainWindow: BrowserWindow | null = null;
 let binaryManager: BinaryManager;
@@ -153,6 +256,10 @@ function registerIpcHandlers(): void {
     return binaryManager.updateYtdlp(emit);
   });
 
+  ipcMain.handle('app:check-updates', async () => {
+    return checkAppUpdates();
+  });
+
   ipcMain.handle('app:default-download-dir', () => {
     return getDefaultDownloadsDir();
   });
@@ -285,6 +392,11 @@ app.whenReady().then(() => {
 
   registerIpcHandlers();
   createWindow();
+
+  // Gently auto-update yt-dlp in the background at most once per week
+  setTimeout(() => {
+    void maybeAutoUpdateYtdlpInBackground();
+  }, 15000);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

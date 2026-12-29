@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1b1830"/>
-      <stop offset="55%" stop-color="#111320"/>
+      <stop offset="0%" stop-color="#1d1a34"/>
+      <stop offset="55%" stop-color="#121422"/>
       <stop offset="100%" stop-color="#090a10"/>
     </linearGradient>
     <linearGradient id="wave" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -10,10 +10,16 @@
       <stop offset="50%" stop-color="#d946ef"/>
       <stop offset="100%" stop-color="#22d3ee"/>
     </linearGradient>
+    <filter id="macShadow" x="-15%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.38"/>
+    </filter>
   </defs>
-  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#bg)"/>
-  <path d="M96 274 C146 172, 194 172, 238 274 C276 364, 320 364, 364 246 C386 188, 404 184, 422 222"
-        fill="none" stroke="url(#wave)" stroke-width="36" stroke-linecap="round"/>
-  <path d="M256 110 L256 242 M204 194 L256 248 L308 194"
-        fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Apple macOS HIG standard squircle grid (416x416 centered inside 512x512 canvas) -->
+  <rect x="48" y="48" width="416" height="416" rx="94" fill="url(#bg)" filter="url(#macShadow)"/>
+  <g transform="translate(48, 48) scale(0.8125)">
+    <path d="M96 274 C146 172, 194 172, 238 274 C276 364, 320 364, 364 246 C386 188, 404 184, 422 222"
+          fill="none" stroke="url(#wave)" stroke-width="38" stroke-linecap="round"/>
+    <path d="M256 110 L256 242 M204 194 L256 248 L308 194"
+          fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

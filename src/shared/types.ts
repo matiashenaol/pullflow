@@ -143,11 +143,20 @@ export interface AppSettings {
   cookiesBrowser: CookieBrowser;
 }
 
+export interface AppUpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  releaseUrl: string;
+  assetDownloadUrl: string | null;
+}
+
 export interface PullFlowBridge {
   getDependencies: () => Promise<DependencyStatus>;
   ensureDependencies: () => Promise<{ success: boolean; message: string; status: DependencyStatus }>;
   installDependency: (tool: 'yt-dlp' | 'ffmpeg') => Promise<{ success: boolean; message: string; status: DependencyStatus }>;
   updateYtdlp: () => Promise<{ success: boolean; message: string; status: DependencyStatus }>;
+  checkAppUpdates: () => Promise<AppUpdateInfo>;
   getDefaultDownloadDir: () => Promise<string>;
   chooseDirectory: (currentDir?: string) => Promise<string | null>;
   probeUrl: (url: string, cookiesBrowser?: CookieBrowser) => Promise<ProbeResult>;

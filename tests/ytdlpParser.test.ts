@@ -4,6 +4,7 @@ import {
   buildYtdlpArgs,
   detectPlatform,
   formatDuration,
+  isNewerVersion,
   isValidTimecode,
   normalizeUrl,
   parseYtdlpProgressLine,
@@ -102,6 +103,13 @@ describe('Timecode and duration helpers', () => {
   it('sanitizes playlist titles into safe macOS folder names', () => {
     expect(sanitizeFolderName('Summer DJ Set / 2026: Live *Mix*')).toBe('Summer DJ Set 2026 Live Mix');
     expect(sanitizeFolderName('   ')).toBe('Playlist');
+  });
+
+  it('compares semantic versions for update checks', () => {
+    expect(isNewerVersion('v1.1.0', '1.0.0')).toBe(true);
+    expect(isNewerVersion('1.0.1', '1.0.0')).toBe(true);
+    expect(isNewerVersion('1.0.0', '1.0.0')).toBe(false);
+    expect(isNewerVersion('0.9.9', '1.0.0')).toBe(false);
   });
 });
 

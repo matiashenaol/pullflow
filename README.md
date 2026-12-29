@@ -19,7 +19,7 @@
 No subscriptions. No tracking. 100% open source and runs entirely on your Mac.
 
 <p>
-  <a href="https://pullflow.vercel.app"><img src="https://img.shields.io/badge/Website-pullflow.vercel.app-18181b?style=flat-square&logo=vercel&logoColor=white" alt="Website" /></a>
+  <a href="https://pullflow-five.vercel.app"><img src="https://img.shields.io/badge/Website-pullflow--five.vercel.app-18181b?style=flat-square&logo=vercel&logoColor=white" alt="Website" /></a>
   <a href="https://github.com/matiashenaol/pullflow/releases/latest"><img src="https://img.shields.io/badge/Download-v1.0.0%20(.dmg)-7c3aed?style=flat-square&logo=apple&logoColor=white" alt="Download v1.0.0" /></a>
   <a href="https://buy.polar.sh/polar_cl_maLxVPh5NOD1UNKFMwbmtbJoItJv12dW4c7rG12hxRp"><img src="https://img.shields.io/badge/Support-Polar.sh-db2777?style=flat-square&logo=heart&logoColor=white" alt="Support on Polar.sh" /></a>
   <img src="https://img.shields.io/badge/macOS-12%2B%20(Intel%20%26%20Apple%20Silicon)-0891b2?style=flat-square" alt="macOS" />

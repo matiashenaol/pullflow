@@ -63,6 +63,7 @@ export class DownloadManager {
   private readonly onQueueChange: (queue: QueueItem[]) => void;
   private queue: QueueItem[] = [];
   private activeProcesses = new Map<string, ChildProcess>();
+  private startingIds = new Set<string>();
   private pausedProcesses = new Set<string>();
   private cancelledIds = new Set<string>();
   private maxConcurrency = 2;
@@ -215,25 +216,37 @@ export class DownloadManager {
     if (!item) return;
 
     const child = this.activeProcesses.get(id);
-    if (child && process.platform !== 'win32') {
-      try {
-        child.kill('SIGSTOP');
-        this.pausedProcesses.add(id);
-        item.status = 'paused';
-        item.speed = undefined;
-        item.eta = undefined;
-        this.emitImmediate();
-      } catch {
-        // Fallback: terminate so it can resume cleanly via --continue
-        child.kill('SIGTERM');
-        this.activeProcesses.delete(id);
-        item.status = 'paused';
-        this.emitImmediate();
+    if (child) {
+      if (process.platform !== 'win32') {
+        try {
+          child.kill('SIGSTOP');
+          this.pausedProcesses.add(id);
+          item.status = 'paused';
+          item.speed = undefined;
+          item.eta = undefined;
+          this.emitImmediate();
+          return;
+        } catch {
+          // Fall through to clean stop
+        }
       }
+      // On Windows (or if SIGSTOP fails), terminate cleanly so resume uses --continue
+      this.pausedProcesses.add(id);
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // ignore
+      }
+      this.activeProcesses.delete(id);
+      item.status = 'paused';
+      item.speed = undefined;
+      item.eta = undefined;
+      this.emitImmediate();
+      this.processQueue();
       return;
     }
 
-    if (item.status === 'queued') {
+    if (item.status === 'queued' || item.status === 'fetching') {
       item.status = 'paused';
       this.emitImmediate();
     }
@@ -341,9 +354,9 @@ export class DownloadManager {
   }
 
   private getRunningUnpausedCount(): number {
-    let count = 0;
+    let count = this.startingIds.size;
     for (const id of this.activeProcesses.keys()) {
-      if (!this.pausedProcesses.has(id)) count += 1;
+      if (!this.pausedProcesses.has(id) && !this.startingIds.has(id)) count += 1;
     }
     return count;
   }
@@ -353,6 +366,9 @@ export class DownloadManager {
       // Pick oldest queued item (queue has newest at index 0)
       const next = [...this.queue].reverse().find((item) => item.status === 'queued');
       if (!next) break;
+      // Reserve slot synchronously BEFORE async startItem runs so playlists never flood processes
+      this.startingIds.add(next.id);
+      next.status = 'fetching';
       void this.startItem(next);
     }
   }
@@ -360,24 +376,38 @@ export class DownloadManager {
   private async startItem(item: QueueItem): Promise<void> {
     item.status = 'fetching';
     item.error = undefined;
-    this.emitImmediate();
+    this.emitThrottled();
 
-    const [ytdlp, ffmpeg] = await Promise.all([
+    let [ytdlp, ffmpeg] = await Promise.all([
       this.binaryManager.detectBinary('yt-dlp'),
       this.binaryManager.detectBinary('ffmpeg'),
     ]);
 
+    if (!ytdlp.installed || (item.options.mode === 'audio' && !ffmpeg.installed)) {
+      const setup = await this.binaryManager.ensureAllReady();
+      ytdlp = setup.status.ytdlp;
+      ffmpeg = setup.status.ffmpeg;
+    }
+
+    if (this.cancelledIds.has(item.id) || (item.status as string) === 'paused') {
+      this.startingIds.delete(item.id);
+      this.processQueue();
+      return;
+    }
+
     if (!ytdlp.installed || !ytdlp.path) {
+      this.startingIds.delete(item.id);
       item.status = 'failed';
-      item.error = 'yt-dlp is not installed. Use the setup banner to install it.';
+      item.error = 'Download engine (yt-dlp) is not ready yet. Please retry.';
       this.emitImmediate();
       this.processQueue();
       return;
     }
 
     if (item.options.mode === 'audio' && (!ffmpeg.installed || !ffmpeg.path)) {
+      this.startingIds.delete(item.id);
       item.status = 'failed';
-      item.error = 'ffmpeg is required for audio conversion and metadata embedding.';
+      item.error = 'Audio converter (ffmpeg) is not ready yet. Please retry.';
       this.emitImmediate();
       this.processQueue();
       return;
@@ -386,6 +416,7 @@ export class DownloadManager {
     try {
       fs.mkdirSync(item.options.outputDir, { recursive: true });
     } catch (err) {
+      this.startingIds.delete(item.id);
       item.status = 'failed';
       item.error = `Cannot access destination folder: ${err instanceof Error ? err.message : String(err)}`;
       this.emitImmediate();
@@ -405,6 +436,7 @@ export class DownloadManager {
       env: this.binaryManager.getEnhancedEnv(),
     });
 
+    this.startingIds.delete(item.id);
     this.activeProcesses.set(item.id, child);
     item.status = 'downloading';
     this.emitImmediate();
@@ -496,6 +528,14 @@ export class DownloadManager {
 
       this.activeProcesses.delete(item.id);
       this.pausedProcesses.delete(item.id);
+
+      if (this.pausedProcesses.has(item.id) && process.platform === 'win32') {
+        this.pausedProcesses.delete(item.id);
+        item.status = 'paused';
+        this.emitImmediate();
+        this.processQueue();
+        return;
+      }
 
       if (this.cancelledIds.has(item.id)) {
         this.cancelledIds.delete(item.id);

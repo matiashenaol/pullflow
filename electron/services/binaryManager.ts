@@ -82,9 +82,14 @@ function isExecutable(filePath: string): boolean {
 
 export class BinaryManager {
   public readonly managedBinDir: string;
+  private binaryCache = new Map<'yt-dlp' | 'ffmpeg', BinaryInfo>();
 
   constructor(managedBinDir: string) {
     this.managedBinDir = managedBinDir;
+  }
+
+  public clearCache(): void {
+    this.binaryCache.clear();
   }
 
   public getEnhancedEnv(): NodeJS.ProcessEnv {
@@ -106,7 +111,14 @@ export class BinaryManager {
     return null;
   }
 
-  public async detectBinary(tool: 'yt-dlp' | 'ffmpeg'): Promise<BinaryInfo> {
+  public async detectBinary(tool: 'yt-dlp' | 'ffmpeg', forceRefresh = false): Promise<BinaryInfo> {
+    if (!forceRefresh) {
+      const cached = this.binaryCache.get(tool);
+      if (cached?.installed && cached.path && isExecutable(cached.path)) {
+        return cached;
+      }
+    }
+
     const binaryName = process.platform === 'win32' ? `${tool}.exe` : tool;
     const candidates = buildCandidatePaths(binaryName, this.managedBinDir, process.env.PATH || '');
 
@@ -119,12 +131,14 @@ export class BinaryManager {
           env: this.getEnhancedEnv(),
         });
         const version = parseVersionOutput(tool, stdout);
-        return {
+        const info: BinaryInfo = {
           installed: true,
           path: candidate.fullPath,
           version,
           source: candidate.source,
         };
+        this.binaryCache.set(tool, info);
+        return info;
       } catch {
         // Candidate exists but failed to run; keep searching
       }
@@ -138,10 +152,10 @@ export class BinaryManager {
     };
   }
 
-  public async getStatus(): Promise<DependencyStatus> {
+  public async getStatus(forceRefresh = false): Promise<DependencyStatus> {
     const [ytdlp, ffmpeg] = await Promise.all([
-      this.detectBinary('yt-dlp'),
-      this.detectBinary('ffmpeg'),
+      this.detectBinary('yt-dlp', forceRefresh),
+      this.detectBinary('ffmpeg', forceRefresh),
     ]);
 
     return {
@@ -238,7 +252,8 @@ export class BinaryManager {
         message: 'Verifying yt-dlp binary…',
       });
 
-      const status = await this.getStatus();
+      this.clearCache();
+      const status = await this.getStatus(true);
       if (!status.ytdlp.installed) {
         throw new Error('yt-dlp downloaded but failed verification.');
       }
@@ -287,7 +302,8 @@ export class BinaryManager {
           timeout: 60000,
           env: this.getEnhancedEnv(),
         });
-        const status = await this.getStatus();
+        this.clearCache();
+      const status = await this.getStatus(true);
         emit?.({
           tool: 'yt-dlp',
           stage: 'done',
@@ -335,7 +351,8 @@ export class BinaryManager {
         message: 'Verifying ffmpeg binary…',
       });
 
-      const status = await this.getStatus();
+      this.clearCache();
+      const status = await this.getStatus(true);
       if (status.ffmpeg.installed) {
         emit?.({
           tool: 'ffmpeg',
@@ -361,7 +378,8 @@ export class BinaryManager {
             message: 'Installing ffmpeg via Homebrew (this may take a few minutes)…',
           });
           await this.runSpawn(brewPath, ['install', 'ffmpeg']);
-          const status = await this.getStatus();
+          this.clearCache();
+      const status = await this.getStatus(true);
           if (status.ffmpeg.installed) {
             emit?.({
               tool: 'ffmpeg',
@@ -458,7 +476,8 @@ export class BinaryManager {
         fs.copyFileSync(ffprobeExe, path.join(this.managedBinDir, 'ffprobe.exe'));
       }
 
-      const status = await this.getStatus();
+      this.clearCache();
+      const status = await this.getStatus(true);
       emit?.({
         tool: 'ffmpeg',
         stage: 'done',

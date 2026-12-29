@@ -71,7 +71,8 @@ export function buildCandidatePaths(
 
 function isExecutable(filePath: string): boolean {
   try {
-    fs.accessSync(filePath, fs.constants.X_OK);
+    const mode = process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK;
+    fs.accessSync(filePath, mode);
     const stat = fs.statSync(filePath);
     return stat.isFile();
   } catch {
@@ -106,7 +107,8 @@ export class BinaryManager {
   }
 
   public async detectBinary(tool: 'yt-dlp' | 'ffmpeg'): Promise<BinaryInfo> {
-    const candidates = buildCandidatePaths(tool, this.managedBinDir, process.env.PATH || '');
+    const binaryName = process.platform === 'win32' ? `${tool}.exe` : tool;
+    const candidates = buildCandidatePaths(binaryName, this.managedBinDir, process.env.PATH || '');
 
     for (const candidate of candidates) {
       if (!isExecutable(candidate.fullPath)) continue;
@@ -189,12 +191,15 @@ export class BinaryManager {
 
   public async installYtdlp(emit?: ProgressEmitter): Promise<{ success: boolean; message: string; status: DependencyStatus }> {
     fs.mkdirSync(this.managedBinDir, { recursive: true });
-    const targetPath = path.join(this.managedBinDir, 'yt-dlp');
+    const isWin = process.platform === 'win32';
+    const targetPath = path.join(this.managedBinDir, isWin ? 'yt-dlp.exe' : 'yt-dlp');
     const tempPath = `${targetPath}.tmp`;
     const downloadUrl =
       process.platform === 'darwin'
         ? 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos'
-        : 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp';
+        : isWin
+          ? 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
+          : 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp';
 
     try {
       emit?.({
@@ -213,7 +218,9 @@ export class BinaryManager {
         });
       });
 
-      fs.chmodSync(tempPath, 0o755);
+      if (!isWin) {
+        fs.chmodSync(tempPath, 0o755);
+      }
       fs.renameSync(tempPath, targetPath);
 
       emit?.({
@@ -297,6 +304,10 @@ export class BinaryManager {
   public async installFfmpeg(emit?: ProgressEmitter): Promise<{ success: boolean; message: string; status: DependencyStatus }> {
     fs.mkdirSync(this.managedBinDir, { recursive: true });
 
+    if (process.platform === 'win32') {
+      return this.installFfmpegWindows(emit);
+    }
+
     const arch = os.arch() === 'arm64' ? 'arm64' : 'amd64';
     const ffmpegZipUrl = `https://ffmpeg.martin-riedl.de/redirect/latest/macos/${arch}/release/ffmpeg.zip`;
     const ffprobeZipUrl = `https://ffmpeg.martin-riedl.de/redirect/latest/macos/${arch}/release/ffprobe.zip`;
@@ -370,6 +381,93 @@ export class BinaryManager {
         message,
         status: await this.getStatus(),
       };
+    }
+  }
+
+  private async installFfmpegWindows(
+    emit?: ProgressEmitter
+  ): Promise<{ success: boolean; message: string; status: DependencyStatus }> {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pullflow-ffmpeg-win-'));
+    const zipPath = path.join(tmpDir, 'ffmpeg.zip');
+    const extractDir = path.join(tmpDir, 'extracted');
+    const winZipUrl = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip';
+
+    try {
+      emit?.({
+        tool: 'ffmpeg',
+        stage: 'downloading',
+        progress: 0,
+        message: 'Downloading ffmpeg for Windows…',
+      });
+
+      await this.downloadFile(winZipUrl, zipPath, (pct) => {
+        emit?.({
+          tool: 'ffmpeg',
+          stage: 'downloading',
+          progress: pct * 0.85,
+          message: `Downloading ffmpeg… ${Math.round(pct)}%`,
+        });
+      });
+
+      emit?.({
+        tool: 'ffmpeg',
+        stage: 'extracting',
+        progress: 90,
+        message: 'Extracting ffmpeg…',
+      });
+
+      fs.mkdirSync(extractDir, { recursive: true });
+      await execFileAsync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          `Expand-Archive -Path '${zipPath.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`,
+        ],
+        { timeout: 120000 }
+      );
+
+      // Find ffmpeg.exe and ffprobe.exe inside extracted subdirectories
+      const findFile = (dir: string, target: string): string | null => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isFile() && entry.name.toLowerCase() === target) return full;
+          if (entry.isDirectory()) {
+            const found = findFile(full, target);
+            if (found) return found;
+          }
+        }
+        return null;
+      };
+
+      const ffmpegExe = findFile(extractDir, 'ffmpeg.exe');
+      if (!ffmpegExe) throw new Error('ffmpeg.exe not found in archive.');
+      fs.copyFileSync(ffmpegExe, path.join(this.managedBinDir, 'ffmpeg.exe'));
+
+      const ffprobeExe = findFile(extractDir, 'ffprobe.exe');
+      if (ffprobeExe) {
+        fs.copyFileSync(ffprobeExe, path.join(this.managedBinDir, 'ffprobe.exe'));
+      }
+
+      const status = await this.getStatus();
+      emit?.({
+        tool: 'ffmpeg',
+        stage: 'done',
+        progress: 100,
+        message: `ffmpeg ${status.ffmpeg.version || ''} ready`,
+      });
+      return {
+        success: status.ffmpeg.installed,
+        message: status.ffmpeg.installed ? 'ffmpeg installed' : 'ffmpeg verification failed',
+        status,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      emit?.({ tool: 'ffmpeg', stage: 'error', message });
+      return { success: false, message, status: await this.getStatus() };
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   }
 

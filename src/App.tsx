@@ -246,6 +246,21 @@ export default function App() {
     [autoSetupState, currentDownloadOptions, deps, t.home.engineNotReady, t.home.invalidUrl]
   );
 
+  useEffect(() => {
+    const api = window.pullflow;
+    if (!api) return;
+    return api.onDeepLinkUrl(({ url, mode, format }) => {
+      if (mode) updateSettings({ defaultMode: mode });
+      if (format && ['mp3', 'flac', 'wav', 'm4a'].includes(format)) {
+        updateSettings({ defaultMode: 'audio', audioFormat: format as AudioFormat });
+      } else if (format === '4k') {
+        updateSettings({ defaultMode: 'video', videoQuality: '2160p', videoFormat: 'mp4' });
+      }
+      setUrlInput(url);
+      void analyzeAndQueueUrl(url);
+    });
+  }, [analyzeAndQueueUrl, updateSettings]);
+
   const handlePaste = async () => {
     let text = '';
     if (window.pullflow) {

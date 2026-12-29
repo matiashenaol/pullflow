@@ -9,6 +9,36 @@ import { DownloadManager } from './services/downloadManager';
 let mainWindow: BrowserWindow | null = null;
 let binaryManager: BinaryManager;
 let downloadManager: DownloadManager;
+let pendingDeepLink: { url: string; mode?: 'audio' | 'video'; format?: string } | null = null;
+
+function parseDeepLinkUrl(rawProtocolUrl: string): { url: string; mode?: 'audio' | 'video'; format?: string } | null {
+  try {
+    const parsed = new URL(rawProtocolUrl);
+    if (parsed.protocol !== 'pullflow:') return null;
+    const targetUrl = parsed.searchParams.get('url');
+    if (!targetUrl) return null;
+    const validation = validateMediaUrl(targetUrl);
+    if (!validation.valid || !validation.url) return null;
+    const modeParam = parsed.searchParams.get('mode');
+    const mode = modeParam === 'audio' || modeParam === 'video' ? modeParam : undefined;
+    const format = parsed.searchParams.get('format') || undefined;
+    return { url: validation.url, mode, format };
+  } catch {
+    return null;
+  }
+}
+
+function handleDeepLink(rawProtocolUrl: string): void {
+  const payload = parseDeepLinkUrl(rawProtocolUrl);
+  if (!payload) return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+    sendToRenderer('app:deep-link', payload);
+  } else {
+    pendingDeepLink = payload;
+  }
+}
 
 let clipboardMonitorEnabled = false;
 let clipboardPollInterval: NodeJS.Timeout | null = null;
@@ -75,6 +105,10 @@ function createWindow(): void {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
+    if (pendingDeepLink) {
+      sendToRenderer('app:deep-link', pendingDeepLink);
+      pendingDeepLink = null;
+    }
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -212,7 +246,37 @@ function registerIpcHandlers(): void {
 
 app.setName('PullFlow');
 
+// Register pullflow:// custom protocol for web-to-app launching
+if (process.defaultApp && process.argv.length >= 2) {
+  app.setAsDefaultProtocolClient('pullflow', process.execPath, [path.resolve(process.argv[1])]);
+} else {
+  app.setAsDefaultProtocolClient('pullflow');
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine) => {
+    const deepUrl = commandLine.find((arg) => arg.startsWith('pullflow://'));
+    if (deepUrl) handleDeepLink(deepUrl);
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
+
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  handleDeepLink(url);
+});
+
 app.whenReady().then(() => {
+  const startupDeepUrl = process.argv.find((arg) => arg.startsWith('pullflow://'));
+  if (startupDeepUrl) {
+    pendingDeepLink = parseDeepLinkUrl(startupDeepUrl);
+  }
   const managedBinDir = path.join(app.getPath('userData'), 'bin');
   binaryManager = new BinaryManager(managedBinDir);
   downloadManager = new DownloadManager(binaryManager, (queue: QueueItem[]) => {

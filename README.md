@@ -13,16 +13,16 @@
 
 <br />
 
-**Local-first, private DJ audio & 4K video downloader for macOS.**<br />
-**Descargador local-first y privado de audio DJ y video 4K para macOS.**
+**Local-first, private DJ audio & 4K video downloader for macOS & Windows.**<br />
+**Descargador local-first y privado de audio DJ y video 4K para macOS y Windows.**
 
-No subscriptions. No tracking. 100% open source and runs entirely on your Mac.
+No subscriptions. No tracking. 100% open source and runs entirely on your computer.
 
 <p>
   <a href="https://pullflow-five.vercel.app"><img src="https://img.shields.io/badge/Website-pullflow--five.vercel.app-18181b?style=flat-square&logo=vercel&logoColor=white" alt="Website" /></a>
-  <a href="https://github.com/matiashenaol/pullflow/releases/latest"><img src="https://img.shields.io/badge/Download-v1.0.0%20(.dmg)-7c3aed?style=flat-square&logo=apple&logoColor=white" alt="Download v1.0.0" /></a>
+  <a href="https://github.com/matiashenaol/pullflow/releases/latest"><img src="https://img.shields.io/badge/Download-v1.0.0%20(.dmg%20%7C%20.exe)-7c3aed?style=flat-square&logo=github&logoColor=white" alt="Download v1.0.0" /></a>
   <a href="https://buy.polar.sh/polar_cl_maLxVPh5NOD1UNKFMwbmtbJoItJv12dW4c7rG12hxRp"><img src="https://img.shields.io/badge/Support-Polar.sh-db2777?style=flat-square&logo=heart&logoColor=white" alt="Support on Polar.sh" /></a>
-  <img src="https://img.shields.io/badge/macOS-12%2B%20(Intel%20%26%20Apple%20Silicon)-0891b2?style=flat-square" alt="macOS" />
+  <img src="https://img.shields.io/badge/Platforms-macOS%20%26%20Windows-0891b2?style=flat-square" alt="macOS & Windows" />
 </p>
 
 </div>
@@ -35,8 +35,12 @@ No subscriptions. No tracking. 100% open source and runs entirely on your Mac.
 
 ### Quick Install / Instalación rápida
 
-**Download `.dmg` (No Terminal required):**  
-Grab the latest macOS installer from [GitHub Releases](https://github.com/matiashenaol/pullflow/releases/latest) (Apple Silicon `arm64` or Intel `x64`), open the `.dmg`, and drag **PullFlow** into Applications.
+**Download Installer (No Terminal required):**  
+Grab the latest installer from [GitHub Releases](https://github.com/matiashenaol/pullflow/releases/latest):
+- **macOS Apple Silicon (M1–M4):** `PullFlow-1.0.0-arm64.dmg`
+- **macOS Intel (x64):** `PullFlow-1.0.0.dmg`
+- **Windows 10/11 Installer (x64):** `PullFlow-Setup-1.0.0.exe`
+- **Windows Portable (x64):** `PullFlow-Portable-1.0.0.exe`
 
 **Developers — Run from source:**
 

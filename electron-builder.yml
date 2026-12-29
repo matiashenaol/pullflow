@@ -1,6 +1,10 @@
 appId: dev.pullflow.app
 productName: PullFlow
 copyright: Copyright © 2026 PullFlow Contributors
+protocols:
+  - name: PullFlow Link
+    schemes:
+      - pullflow
 directories:
   output: release
   buildResources: assets
@@ -36,3 +40,19 @@ dmg:
       y: 190
       type: link
       path: /Applications
+win:
+  icon: assets/icon.png
+  signAndEditExecutable: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: PullFlow-Setup-${version}.exe
+portable:
+  artifactName: PullFlow-Portable-${version}.exe

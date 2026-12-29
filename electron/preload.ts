@@ -45,6 +45,15 @@ const api: PullFlowBridge = {
     ipcRenderer.on('clipboard:url-detected', listener);
     return () => ipcRenderer.removeListener('clipboard:url-detected', listener);
   },
+
+  onDeepLinkUrl: (callback) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      payload: { url: string; mode?: 'audio' | 'video'; format?: string }
+    ) => callback(payload);
+    ipcRenderer.on('app:deep-link', listener);
+    return () => ipcRenderer.removeListener('app:deep-link', listener);
+  },
 };
 
 contextBridge.exposeInMainWorld('pullflow', api);

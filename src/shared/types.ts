@@ -163,4 +163,5 @@ export interface PullFlowBridge {
   onQueueUpdated: (callback: (queue: QueueItem[]) => void) => () => void;
   onInstallProgress: (callback: (event: InstallProgressEvent) => void) => () => void;
   onClipboardUrlDetected: (callback: (url: string) => void) => () => void;
+  onDeepLinkUrl: (callback: (payload: { url: string; mode?: MediaMode; format?: string }) => void) => () => void;
 }

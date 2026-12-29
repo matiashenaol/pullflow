@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PullFlow — Local-first DJ Audio &amp; 4K Video Downloader for macOS</title>
+    <title>PullFlow — Local-first DJ Audio &amp; 4K Video Downloader for macOS &amp; Windows</title>
     <meta
       name="description"
-      content="Descargador moderno, local-first y open source para macOS. Audio DJ en MP3 320k, FLAC, WAV, M4A con carátulas e ID3, playlists inteligentes y video 4K."
+      content="Descargador moderno, local-first y open source para macOS y Windows. Audio DJ en MP3 320k, FLAC, WAV, M4A con carátulas e ID3, playlists inteligentes y video 4K."
     />
     <link rel="icon" type="image/png" href="./icon.png" />
     <style>
@@ -269,45 +269,104 @@
         margin: 18px auto 0;
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        gap: 8px;
         background: #0e1016;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.12);
         border-radius: 12px;
-        padding: 10px 12px;
-        font-size: 12px;
-        color: #71717a;
+        padding: 6px 8px 6px 12px;
+      }
+
+      .mock-input input {
+        flex: 1;
+        min-width: 0;
+        background: transparent;
+        border: none;
+        outline: none;
+        color: #fff;
+        font-size: 13px;
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       }
 
+      .mock-input input::placeholder {
+        color: #71717a;
+      }
+
       .mock-go {
-        background: var(--violet);
+        background: linear-gradient(135deg, var(--violet), var(--fuchsia));
         color: #fff;
-        padding: 4px 10px;
-        border-radius: 7px;
-        font-family: inherit;
+        border: none;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 12.5px;
         font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: filter 0.15s;
+      }
+
+      .mock-go:hover {
+        filter: brightness(1.1);
       }
 
       .mock-pills {
-        margin-top: 18px;
+        margin-top: 14px;
         display: flex;
         justify-content: center;
         gap: 6px;
         flex-wrap: wrap;
       }
 
-      .mock-pills span {
-        font-size: 11px;
-        padding: 4px 10px;
+      .mock-pills button {
+        font-size: 11.5px;
+        padding: 5px 11px;
         border-radius: 8px;
+        border: 1px solid transparent;
         background: rgba(255, 255, 255, 0.05);
         color: #a1a1aa;
+        cursor: pointer;
+        transition: all 0.15s;
       }
 
-      .mock-pills span.active {
-        background: rgba(139, 92, 246, 0.22);
+      .mock-pills button:hover {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .mock-pills button.active {
+        background: rgba(139, 92, 246, 0.24);
+        border-color: rgba(139, 92, 246, 0.45);
         color: #ede9fe;
         font-weight: 600;
+      }
+
+      .web-preview-result {
+        margin-top: 16px;
+        padding: 12px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        display: none;
+        align-items: center;
+        gap: 12px;
+        text-align: left;
+      }
+
+      .web-preview-result.show {
+        display: flex;
+      }
+
+      .web-preview-result img {
+        width: 68px;
+        height: 46px;
+        object-fit: cover;
+        border-radius: 8px;
+        background: #0e1016;
+      }
+
+      .web-status {
+        margin-top: 10px;
+        font-size: 12px;
+        color: #a1a1aa;
       }
 
       /* Sections */
@@ -444,22 +503,16 @@
       <header class="hero">
         <img src="./icon.png" alt="PullFlow macOS App Icon" class="hero-logo" />
         <div>
-          <span class="pill" data-i18n="badge">Open Source • macOS 12+ • 100% Local y Privado</span>
+          <span class="pill" data-i18n="badge">Open Source • macOS &amp; Windows • 100% Local y Privado</span>
         </div>
-        <h1 data-i18n="heroTitle">Audio DJ y Video 4K en tu Mac. Sin fricción.</h1>
+        <h1 data-i18n="heroTitle">Audio DJ y Video 4K en macOS y Windows. Sin fricción.</h1>
         <p class="hero-sub" data-i18n="heroSub">
           Pega o suelta cualquier enlace de YouTube, playlists, SoundCloud o Vimeo. Sin suscripciones, sin rastreo y sin tocar la Terminal.
         </p>
 
         <div class="cta-row">
-          <a
-            href="https://github.com/matiashenaol/pullflow/releases/latest"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="btn btn-primary"
-            data-i18n="ctaDownload"
-          >
-            ⬇ Descargar para macOS (.dmg)
+          <a href="#download" class="btn btn-primary" data-i18n="ctaDownload">
+            ⬇ Descargar gratis (macOS &amp; Windows)
           </a>
           <a
             href="https://github.com/matiashenaol/pullflow"
@@ -481,35 +534,49 @@
           </a>
         </div>
 
-        <!-- Compact App Mockup -->
-        <div class="preview-wrap">
+        <!-- Interactive Web-to-PullFlow Downloader -->
+        <div class="preview-wrap" style="max-width: 560px">
           <div class="mock-bar">
             <div class="dots">
               <span style="background: #ff5f56"></span>
               <span style="background: #ffbd2e"></span>
               <span style="background: #27c93f"></span>
             </div>
-            <span>PullFlow</span>
-            <span style="opacity: 0.5">⚙</span>
+            <span>PullFlow Web Launcher</span>
+            <span style="font-size: 10px; opacity: 0.65">pullflow://</span>
           </div>
           <div class="mock-body">
             <div style="font-size: 18px; font-weight: 650; color: #fff" data-i18n="mockTitle">
-              Pega o suelta una URL
+              Pega un enlace y descárgalo al instante
             </div>
             <div style="font-size: 12px; color: #9ca3af; margin-top: 4px" data-i18n="mockSub">
-              YouTube, Playlists, SoundCloud, Vimeo y +1,000 sitios
+              Previsualiza el enlace aquí y ábrelo directo en PullFlow sin límites de tamaño ni bloqueos
             </div>
-            <div class="mock-input">
-              <span>https://youtube.com/playlist?list=…</span>
-              <span class="mock-go">→</span>
+            <form id="webDownloaderForm" class="mock-input">
+              <input
+                id="webUrlInput"
+                type="url"
+                placeholder="https://youtube.com/watch?v=… o playlist"
+                autocomplete="off"
+              />
+              <button type="submit" class="mock-go" data-i18n="webLaunchBtn">Descargar</button>
+            </form>
+            <div class="mock-pills" id="webFormatPills">
+              <button type="button" data-fmt="mp3" class="active">MP3 320k</button>
+              <button type="button" data-fmt="flac">FLAC</button>
+              <button type="button" data-fmt="wav">WAV</button>
+              <button type="button" data-fmt="m4a">M4A</button>
+              <button type="button" data-fmt="4k">4K MP4</button>
             </div>
-            <div class="mock-pills">
-              <span class="active">MP3 320k</span>
-              <span>FLAC</span>
-              <span>WAV</span>
-              <span>M4A</span>
-              <span>4K MP4</span>
+            <div id="webPreview" class="web-preview-result">
+              <img id="webThumb" src="./icon.png" alt="" />
+              <div style="min-width: 0; flex: 1">
+                <div id="webTitle" style="font-size: 13px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"></div>
+                <div id="webAuthor" style="font-size: 11px; color: #9ca3af"></div>
+              </div>
+              <button id="webOpenAppBtn" type="button" class="mock-go" data-i18n="webOpenApp">Abrir en PullFlow</button>
             </div>
+            <p id="webStatus" class="web-status"></p>
           </div>
         </div>
       </header>
@@ -601,10 +668,10 @@
       <section id="download">
         <div class="card" style="padding: 32px; text-align: center">
           <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 8px" data-i18n="dlTitle">
-            Descarga e instalación en macOS
+            Descarga PullFlow para macOS y Windows
           </h2>
-          <p style="font-size: 14px; color: var(--muted); max-width: 560px; margin: 0 auto 24px" data-i18n="dlDesc">
-            Sin Terminal ni comandos. Descarga el instalador .dmg para tu Mac, arrastra PullFlow a Aplicaciones y ábrelo.
+          <p style="font-size: 14px; color: var(--muted); max-width: 580px; margin: 0 auto 24px" data-i18n="dlDesc">
+            Cobertura total para todo el mundo, sin Terminal ni comandos. Elige el instalador de tu sistema operativo y ábrelo.
           </p>
           <div class="cta-row">
             <a
@@ -612,18 +679,33 @@
               class="btn btn-primary"
               data-i18n="dlArm"
             >
-              ⬇ Mac Apple Silicon (M1–M4) .dmg
+              ⬇ macOS Apple Silicon (M1–M4) .dmg
             </a>
             <a
               href="https://github.com/matiashenaol/pullflow/releases/download/v1.0.0/PullFlow-1.0.0.dmg"
               class="btn btn-secondary"
               data-i18n="dlIntel"
             >
-              ⬇ Mac Intel (x64) .dmg
+              ⬇ macOS Intel (x64) .dmg
+            </a>
+            <a
+              href="https://github.com/matiashenaol/pullflow/releases/download/v1.0.0/PullFlow-Setup-1.0.0.exe"
+              class="btn btn-primary"
+              style="background: linear-gradient(135deg, #0284c7, #2563eb); box-shadow: 0 12px 32px rgba(37, 99, 235, 0.3)"
+              data-i18n="dlWin"
+            >
+              ⬇ Windows 10/11 Instalador (.exe)
+            </a>
+            <a
+              href="https://github.com/matiashenaol/pullflow/releases/download/v1.0.0/PullFlow-Portable-1.0.0.exe"
+              class="btn btn-secondary"
+              data-i18n="dlWinPortable"
+            >
+              ⬇ Windows Portable (.exe)
             </a>
           </div>
           <p style="font-size: 12px; color: #71717a; margin-top: 18px" data-i18n="dlGatekeeper">
-            Nota: Al ser una app open source gratuita sin firma de pago de Apple, la primera vez puedes abrirla con clic derecho → Abrir.
+            Nota: Al ser una app open source gratuita sin firma de pago, la primera vez en macOS usa clic derecho → Abrir, o en Windows "Más información → Ejecutar de todas formas".
           </p>
         </div>
       </section>
@@ -677,16 +759,18 @@
           navFeatures: 'Funciones',
           navDownload: 'Descargar',
           navSupport: 'Apoyar',
-          badge: 'Open Source • macOS 12+ • 100% Local y Privado',
-          heroTitle: 'Audio DJ y Video 4K en tu Mac. Sin fricción.',
+          badge: 'Open Source • macOS & Windows • 100% Local y Privado',
+          heroTitle: 'Audio DJ y Video 4K en macOS y Windows. Sin fricción.',
           heroSub:
             'Pega o suelta cualquier enlace de YouTube, playlists, SoundCloud o Vimeo. Sin suscripciones, sin rastreo y sin tocar la Terminal.',
-          ctaDownload: '⬇ Descargar para macOS (.dmg)',
+          ctaDownload: '⬇ Descargar gratis (macOS & Windows)',
           ctaGithub: 'Ver código en GitHub',
           ctaPolar: '♥ Apoyar en Polar.sh',
           ctaContribute: 'Contribuir en GitHub',
-          mockTitle: 'Pega o suelta una URL',
-          mockSub: 'YouTube, Playlists, SoundCloud, Vimeo y +1,000 sitios',
+          mockTitle: 'Pega un enlace y descárgalo al instante',
+          mockSub: 'Previsualiza el enlace aquí y ábrelo directo en PullFlow sin límites de tamaño ni bloqueos',
+          webLaunchBtn: 'Descargar',
+          webOpenApp: 'Abrir en PullFlow',
           howTitle: 'Cómo funciona',
           howSub: 'Diseñada para que cualquier persona descargue música o video en segundos, sin configuraciones complejas.',
           step1Title: 'Pega o arrastra el enlace',
@@ -711,11 +795,13 @@
           f5Desc: 'PullFlow prepara su motor local automáticamente al abrir por primera vez y permite actualizarlo con un botón.',
           f6Title: 'Local-first y privado',
           f6Desc: 'Sin servidores intermedios, sin cuentas, sin telemetría. Todo ocurre directamente en tu Mac bajo licencia MIT.',
-          dlTitle: 'Descarga e instalación en macOS',
-          dlDesc: 'Sin Terminal ni comandos. Descarga el instalador .dmg para tu Mac, arrastra PullFlow a Aplicaciones y ábrelo.',
-          dlArm: '⬇ Mac Apple Silicon (M1–M4) .dmg',
-          dlIntel: '⬇ Mac Intel (x64) .dmg',
-          dlGatekeeper: 'Nota: Al ser una app open source gratuita sin firma de pago de Apple, la primera vez puedes abrirla con clic derecho → Abrir.',
+          dlTitle: 'Descarga PullFlow para macOS y Windows',
+          dlDesc: 'Cobertura total para todo el mundo, sin Terminal ni comandos. Elige el instalador de tu sistema operativo y ábrelo.',
+          dlArm: '⬇ macOS Apple Silicon (M1–M4) .dmg',
+          dlIntel: '⬇ macOS Intel (x64) .dmg',
+          dlWin: '⬇ Windows 10/11 Instalador (.exe)',
+          dlWinPortable: '⬇ Windows Portable (.exe)',
+          dlGatekeeper: 'Nota: Al ser una app open source gratuita sin firma de pago, la primera vez en macOS usa clic derecho → Abrir, o en Windows "Más información → Ejecutar de todas formas".',
           supTitle: 'Apoya el desarrollo open source',
           supDesc:
             'PullFlow es 100% gratuito, sin anuncios y sin suscripciones. Si te ahorra horas preparando playlists o videos, puedes apoyar el proyecto en Polar.sh o contribuir en GitHub.',
@@ -725,16 +811,18 @@
           navFeatures: 'Features',
           navDownload: 'Download',
           navSupport: 'Support',
-          badge: 'Open Source • macOS 12+ • 100% Local & Private',
-          heroTitle: 'DJ Audio & 4K Video on your Mac. Effortlessly.',
+          badge: 'Open Source • macOS & Windows • 100% Local & Private',
+          heroTitle: 'DJ Audio & 4K Video on macOS & Windows. Effortlessly.',
           heroSub:
             'Paste or drop any link from YouTube, playlists, SoundCloud, or Vimeo. No subscriptions, no tracking, and zero Terminal setup.',
-          ctaDownload: '⬇ Download for macOS (.dmg)',
+          ctaDownload: '⬇ Free Download (macOS & Windows)',
           ctaGithub: 'View on GitHub',
           ctaPolar: '♥ Support on Polar.sh',
           ctaContribute: 'Contribute on GitHub',
-          mockTitle: 'Paste or drop a URL',
-          mockSub: 'YouTube, Playlists, SoundCloud, Vimeo & 1,000+ sites',
+          mockTitle: 'Paste a link and download instantly',
+          mockSub: 'Preview any link here and launch it straight into PullFlow with zero file-size limits or bot blocks',
+          webLaunchBtn: 'Download',
+          webOpenApp: 'Open in PullFlow',
           howTitle: 'How it works',
           howSub: 'Designed so anyone can download music or video in seconds without complex configuration.',
           step1Title: 'Paste or drop a link',
@@ -759,11 +847,13 @@
           f5Desc: 'PullFlow automatically sets up its local engine on first launch and lets you update it with one click.',
           f6Title: 'Local-first & private',
           f6Desc: 'No middleman servers, no accounts, no telemetry. Everything runs directly on your Mac under the MIT license.',
-          dlTitle: 'Download & install on macOS',
-          dlDesc: 'Zero Terminal commands. Download the .dmg installer for your Mac, drag PullFlow to Applications, and open it.',
-          dlArm: '⬇ Apple Silicon (M1–M4) .dmg',
-          dlIntel: '⬇ Intel Mac (x64) .dmg',
-          dlGatekeeper: 'Note: Since PullFlow is a free, unsigned open-source app, right-click → Open the first time you launch it.',
+          dlTitle: 'Download PullFlow for macOS & Windows',
+          dlDesc: 'Full coverage for everyone, zero Terminal required. Pick the installer for your OS and open it.',
+          dlArm: '⬇ macOS Apple Silicon (M1–M4) .dmg',
+          dlIntel: '⬇ macOS Intel (x64) .dmg',
+          dlWin: '⬇ Windows 10/11 Installer (.exe)',
+          dlWinPortable: '⬇ Windows Portable (.exe)',
+          dlGatekeeper: 'Note: Since PullFlow is a free, unsigned open-source app, right-click → Open on macOS, or click "More info → Run anyway" on Windows the first time.',
           supTitle: 'Support open-source development',
           supDesc:
             'PullFlow is 100% free, ad-free, and subscription-free. If it saves you time preparing playlists or videos, support it on Polar.sh or contribute on GitHub.',
@@ -771,7 +861,84 @@
       };
 
       let currentLang = 'es';
+      let selectedFormat = 'mp3';
+      let lastValidUrl = '';
+
       const toggleBtn = document.getElementById('langToggle');
+      const form = document.getElementById('webDownloaderForm');
+      const urlInput = document.getElementById('webUrlInput');
+      const formatPills = document.getElementById('webFormatPills');
+      const previewEl = document.getElementById('webPreview');
+      const thumbEl = document.getElementById('webThumb');
+      const titleEl = document.getElementById('webTitle');
+      const authorEl = document.getElementById('webAuthor');
+      const openAppBtn = document.getElementById('webOpenAppBtn');
+      const statusEl = document.getElementById('webStatus');
+
+      formatPills.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-fmt]');
+        if (!btn) return;
+        selectedFormat = btn.dataset.fmt;
+        formatPills.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+
+      function launchPullFlow(targetUrl) {
+        const mode = selectedFormat === '4k' ? 'video' : 'audio';
+        const deepLink = `pullflow://download?url=${encodeURIComponent(targetUrl)}&mode=${mode}&format=${selectedFormat}`;
+        window.location.href = deepLink;
+        statusEl.innerHTML =
+          currentLang === 'es'
+            ? 'Abriendo PullFlow… ¿Aún no lo instalas? <a href="#download" style="color:#c4b5fd;text-decoration:underline">Descárgalo gratis para macOS o Windows aquí</a>.'
+            : 'Opening PullFlow… Not installed yet? <a href="#download" style="color:#c4b5fd;text-decoration:underline">Download free for macOS or Windows here</a>.';
+      }
+
+      openAppBtn.addEventListener('click', () => {
+        if (lastValidUrl) launchPullFlow(lastValidUrl);
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const raw = urlInput.value.trim();
+        let parsed;
+        try {
+          parsed = new URL(raw);
+          if (!/^https?:$/.test(parsed.protocol)) throw new Error('bad');
+        } catch {
+          statusEl.textContent =
+            currentLang === 'es'
+              ? 'Pega un enlace válido (YouTube, SoundCloud, Vimeo, etc.).'
+              : 'Please paste a valid URL (YouTube, SoundCloud, Vimeo, etc.).';
+          return;
+        }
+
+        lastValidUrl = parsed.toString();
+        statusEl.textContent = currentLang === 'es' ? 'Analizando enlace…' : 'Analyzing link…';
+
+        try {
+          const oembedUrl = `https://noembed.com/embed?url=${encodeURIComponent(lastValidUrl)}`;
+          const res = await fetch(oembedUrl);
+          const data = await res.json();
+          if (data && data.title) {
+            thumbEl.src = data.thumbnail_url || './icon.png';
+            titleEl.textContent = data.title;
+            authorEl.textContent = data.author_name || parsed.hostname;
+            previewEl.classList.add('show');
+          } else {
+            thumbEl.src = './icon.png';
+            titleEl.textContent = parsed.hostname;
+            authorEl.textContent = lastValidUrl;
+            previewEl.classList.add('show');
+          }
+        } catch {
+          thumbEl.src = './icon.png';
+          titleEl.textContent = parsed.hostname;
+          authorEl.textContent = lastValidUrl;
+          previewEl.classList.add('show');
+        }
+
+        launchPullFlow(lastValidUrl);
+      });
 
       toggleBtn.addEventListener('click', () => {
         currentLang = currentLang === 'es' ? 'en' : 'es';

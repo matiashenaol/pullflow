@@ -115,7 +115,7 @@ export class BinaryManager {
       try {
         const versionArg = tool === 'yt-dlp' ? '--version' : '-version';
         const { stdout } = await execFileAsync(candidate.fullPath, [versionArg], {
-          timeout: 8000,
+          timeout: 30000,
           env: this.getEnhancedEnv(),
         });
         const version = parseVersionOutput(tool, stdout);
@@ -222,6 +222,14 @@ export class BinaryManager {
         fs.chmodSync(tempPath, 0o755);
       }
       fs.renameSync(tempPath, targetPath);
+
+      if (process.platform === 'darwin') {
+        try {
+          await execFileAsync('/usr/bin/xattr', ['-d', 'com.apple.quarantine', targetPath]);
+        } catch {
+          // Ignore if quarantine attribute is absent
+        }
+      }
 
       emit?.({
         tool: 'yt-dlp',
@@ -582,12 +590,18 @@ export class BinaryManager {
 
           const totalBytes = Number.parseInt(res.headers['content-length'] || '0', 10);
           let downloaded = 0;
+          let lastEmittedPct = -1;
           const fileStream = fs.createWriteStream(destination);
 
           res.on('data', (chunk: Buffer) => {
             downloaded += chunk.length;
             if (totalBytes > 0 && onProgress) {
-              onProgress(Math.min(100, (downloaded / totalBytes) * 100));
+              const pct = Math.min(100, (downloaded / totalBytes) * 100);
+              const rounded = Math.floor(pct);
+              if (rounded > lastEmittedPct) {
+                lastEmittedPct = rounded;
+                onProgress(pct);
+              }
             }
           });
 

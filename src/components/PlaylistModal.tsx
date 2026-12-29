@@ -82,24 +82,27 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-[#16171d] text-zinc-100">
-      {/* Compact Header */}
-      <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-white" title={probe.title}>
+      {/* Compact Header (clears macOS traffic lights) */}
+      <div className="app-drag relative flex h-11 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#16171d] px-3 pl-20 select-none">
+        <div className="pointer-events-none absolute inset-x-20 flex items-center justify-center">
+          <span className="truncate text-[13px] font-semibold text-white" title={probe.title}>
             {probe.title}
-          </h2>
-          <p className="text-[11px] text-zinc-400">
-            {probe.entries.length} {t.playlist.tracks}
-          </p>
+          </span>
         </div>
+        <div />
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
+          className="app-no-drag relative z-10 rounded-lg p-1 text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
           aria-label={t.playlist.cancel}
         >
           <X className="h-4 w-4" />
         </button>
+      </div>
+      <div className="flex items-center justify-between border-b border-white/[0.05] bg-[#121319] px-3.5 py-1.5 text-[11px] text-zinc-400">
+        <span>
+          {probe.entries.length} {t.playlist.tracks}
+        </span>
       </div>
 
       {/* Search Bar */}

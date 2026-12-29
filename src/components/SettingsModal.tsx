@@ -92,13 +92,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#16171d] text-zinc-100">
-      {/* macOS Preferences Top Header */}
-      <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3">
-        <h2 className="text-sm font-semibold text-white">{t.settings.title}</h2>
+      {/* macOS Preferences Top Header (clears traffic lights) */}
+      <div className="app-drag relative flex h-11 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#16171d] px-3 pl-20 select-none">
+        <div className="pointer-events-none absolute inset-x-0 flex items-center justify-center">
+          <h2 className="text-[13px] font-semibold text-white">{t.settings.title}</h2>
+        </div>
+        <div />
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
+          className="app-no-drag relative z-10 rounded-lg p-1 text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
         >
           <X className="h-4 w-4" />
         </button>
@@ -161,27 +164,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                   >
                     {lang === 'es' ? 'Español' : 'English'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Concurrency */}
-            <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#111218] p-3">
-              <span className="font-medium text-zinc-200">{t.settings.concurrency}</span>
-              <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#181922] p-0.5">
-                {[1, 2, 3, 4].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => onUpdateSettings({ maxConcurrentDownloads: num })}
-                    className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition ${
-                      settings.maxConcurrentDownloads === num
-                        ? 'bg-violet-600 text-white'
-                        : 'text-zinc-400 hover:text-zinc-200'
-                    }`}
-                  >
-                    {num}
                   </button>
                 ))}
               </div>

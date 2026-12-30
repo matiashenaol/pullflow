@@ -261,19 +261,22 @@ function sendToRenderer(channel: string, payload: unknown): void {
 
 function startClipboardPolling(): void {
   if (clipboardPollInterval) return;
-  lastClipboardValue = clipboard.readText().trim();
 
-  clipboardPollInterval = setInterval(() => {
-    if (!clipboardMonitorEnabled) return;
+  const checkClipboard = (forceEmit = false) => {
     const text = clipboard.readText().trim();
-    if (!text || text === lastClipboardValue) return;
+    if (!forceEmit && text === lastClipboardValue) return;
     lastClipboardValue = text;
 
     const validation = validateMediaUrl(text);
     if (validation.valid && validation.url) {
       sendToRenderer('clipboard:url-detected', validation.url);
+    } else {
+      sendToRenderer('clipboard:url-detected', '');
     }
-  }, 1200);
+  };
+
+  checkClipboard(true);
+  clipboardPollInterval = setInterval(() => checkClipboard(false), 1200);
 }
 
 function stopClipboardPolling(): void {
@@ -310,6 +313,8 @@ function createWindow(): void {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
+    clipboardMonitorEnabled = true;
+    startClipboardPolling();
     if (pendingDeepLink) {
       sendToRenderer('app:deep-link', pendingDeepLink);
       pendingDeepLink = null;

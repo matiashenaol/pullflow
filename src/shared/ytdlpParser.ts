@@ -360,6 +360,8 @@ export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir }: Build
     '--no-color',
     '--no-playlist',
     '--continue',
+    '--sleep-requests',
+    '1',
     '--progress-template',
     'download:PULLFLOW_PROGRESS|%(progress._percent_str)s|%(progress._total_bytes_str)s|%(progress._speed_str)s|%(progress._eta_str)s',
     '--print',

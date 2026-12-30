@@ -86,7 +86,8 @@ export default function App() {
 
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [clipboardBannerUrl, setClipboardBannerUrl] = useState<string | null>(null);
+  const [detectedClipboardUrl, setDetectedClipboardUrl] = useState<string | null>(null);
+  const [clipboardBannerDismissed, setClipboardBannerDismissed] = useState(false);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
 
   const autoSetupTriggered = useRef(false);
@@ -176,7 +177,12 @@ export default function App() {
       setInstallProgress((prev) => ({ ...prev, [event.tool]: event }));
     });
     const offClipboard = api.onClipboardUrlDetected((detectedUrl) => {
-      setClipboardBannerUrl(detectedUrl);
+      if (detectedUrl) {
+        setDetectedClipboardUrl(detectedUrl);
+        setClipboardBannerDismissed(false);
+      } else {
+        setDetectedClipboardUrl(null);
+      }
     });
 
     return () => {
@@ -326,10 +332,11 @@ export default function App() {
     } else if (navigator.clipboard) {
       text = await navigator.clipboard.readText();
     }
-    const cleaned = normalizeUrl(text);
-    if (cleaned) {
-      setUrlInput(cleaned);
+    const validation = validateMediaUrl(text);
+    if (validation.valid && validation.url) {
+      setUrlInput(validation.url);
       setInputError(null);
+      setClipboardBannerDismissed(true);
     }
   };
 
@@ -403,12 +410,10 @@ export default function App() {
       <TitleBar
         t={t}
         language={settings.language}
-        clipboardMonitor={settings.clipboardMonitor}
+        detectedClipboardUrl={detectedClipboardUrl}
+        onPasteFromClipboard={() => void handlePaste()}
         onToggleLanguage={() =>
           updateSettings({ language: settings.language === 'es' ? 'en' : 'es' })
-        }
-        onToggleClipboard={() =>
-          updateSettings({ clipboardMonitor: !settings.clipboardMonitor })
         }
         onOpenSettings={() => setSettingsOpen(true)}
       />
@@ -474,32 +479,32 @@ export default function App() {
         </div>
       )}
 
-      {/* Discreet Clipboard Toast */}
-      {clipboardBannerUrl && (
+      {/* Discreet Clipboard Recommendation Toast */}
+      {settings.clipboardMonitor && detectedClipboardUrl && !clipboardBannerDismissed && (
         <div className="relative z-20 mx-3.5 mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-violet-500/30 bg-violet-500/15 px-3 py-1.5 text-[11px]">
           <div className="flex min-w-0 items-center gap-1.5">
             <ClipboardCheck className="h-3.5 w-3.5 shrink-0 text-violet-300" />
             <span className="shrink-0 font-medium text-violet-100">{t.home.clipboardBanner}:</span>
             <span className="truncate font-mono text-[10px] text-violet-200/80">
-              {clipboardBannerUrl}
+              {detectedClipboardUrl}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => {
-                const target = clipboardBannerUrl;
-                setClipboardBannerUrl(null);
+                const target = detectedClipboardUrl;
+                setClipboardBannerDismissed(true);
                 setUrlInput(target);
-                void analyzeAndQueueUrl(target);
+                setInputError(null);
               }}
               className="rounded-md bg-violet-500 px-2 py-0.5 font-semibold text-white hover:bg-violet-400"
             >
-              {t.home.clipboardUse}
+              {t.home.paste}
             </button>
             <button
               type="button"
-              onClick={() => setClipboardBannerUrl(null)}
+              onClick={() => setClipboardBannerDismissed(true)}
               className="rounded p-0.5 text-violet-200/70 hover:text-white"
             >
               <X className="h-3 w-3" />

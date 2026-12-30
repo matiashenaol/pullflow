@@ -4,8 +4,8 @@ export const translations = {
   es: {
     appTagline: 'Audio DJ & Video para macOS',
     titlebar: {
-      clipboardOn: 'Portapapeles automático activado',
-      clipboardOff: 'Activar portapapeles automático',
+      clipboardReady: 'Pegar enlace detectado en el portapapeles',
+      clipboardEmpty: 'Pegar enlace válido desde el portapapeles',
       settings: 'Preferencias',
     },
     setup: {
@@ -132,8 +132,8 @@ export const translations = {
   en: {
     appTagline: 'DJ Audio & Video for macOS',
     titlebar: {
-      clipboardOn: 'Clipboard monitor enabled',
-      clipboardOff: 'Enable clipboard monitor',
+      clipboardReady: 'Paste detected link from clipboard',
+      clipboardEmpty: 'Paste valid media link from clipboard',
       settings: 'Preferences',
     },
     setup: {

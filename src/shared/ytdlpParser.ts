@@ -23,6 +23,7 @@ export interface BuildArgsInput {
   options: DownloadOptions;
   playlistIndex?: number;
   ffmpegDir?: string | null;
+  tempDir?: string | null;
 }
 
 const URL_EXTRACT_REGEX = /https?:\/\/[^\s"'<>]+/i;
@@ -354,14 +355,19 @@ export function sanitizeSubtitleLangs(input: string): string {
 /**
  * Builds the exact yt-dlp CLI argument array for a download job.
  */
-export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir }: BuildArgsInput): string[] {
+export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir, tempDir }: BuildArgsInput): string[] {
   const args: string[] = [
     '--newline',
     '--no-color',
     '--no-playlist',
     '--continue',
+    '--progress',
+    '--progress-delta',
+    '0.25',
     '--concurrent-fragments',
-    '4',
+    '8',
+    '--http-chunk-size',
+    '10M',
     '--retries',
     '3',
     '--fragment-retries',
@@ -387,7 +393,10 @@ export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir }: Build
       ? `${String(playlistIndex).padStart(2, '0')} - %(title).180B.%(ext)s`
       : '%(title).180B.%(ext)s';
 
-  args.push('-P', options.outputDir);
+  args.push('-P', `home:${options.outputDir}`);
+  if (tempDir) {
+    args.push('-P', `temp:${tempDir}`);
+  }
   args.push('-o', outputTemplate);
 
   // Trim range (start / end time using ffmpeg via yt-dlp --download-sections)

@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   EnqueueRequest,
@@ -456,8 +457,10 @@ export class DownloadManager {
       return;
     }
 
+    const tempDir = path.join(os.tmpdir(), 'pullflow-tmp');
     try {
       fs.mkdirSync(item.options.outputDir, { recursive: true });
+      fs.mkdirSync(tempDir, { recursive: true });
     } catch (err) {
       this.startingIds.delete(item.id);
       item.status = 'failed';
@@ -477,6 +480,7 @@ export class DownloadManager {
       },
       playlistIndex: item.playlistIndex,
       ffmpegDir,
+      tempDir,
     });
 
     const child = spawn(ytdlp.path, args, {
@@ -489,6 +493,7 @@ export class DownloadManager {
     this.emitImmediate();
 
     let stdoutBuffer = '';
+    let stderrBuffer = '';
     let stderrLines: string[] = [];
 
     const handleLine = (line: string) => {
@@ -547,13 +552,16 @@ export class DownloadManager {
     });
 
     child.stderr.on('data', (chunk: Buffer) => {
-      const text = chunk.toString('utf8');
-      for (const line of text.split(/\r?\n/)) {
+      stderrBuffer += chunk.toString('utf8');
+      const lines = stderrBuffer.split(/\r\n|\n|\r/);
+      stderrBuffer = lines.pop() ?? '';
+      for (const line of lines) {
         const trimmed = line.trim();
-        if (trimmed) {
-          stderrLines.push(trimmed);
-          if (stderrLines.length > 20) stderrLines.shift();
-        }
+        if (!trimmed) continue;
+        // yt-dlp writes --progress-template to stderr when --print is enabled
+        handleLine(trimmed);
+        stderrLines.push(trimmed);
+        if (stderrLines.length > 20) stderrLines.shift();
       }
     });
 
@@ -633,10 +641,10 @@ export class DownloadManager {
       }
 
       this.emitImmediate();
-      // Gentle pacing for large playlists (> 15 remaining items) to prevent YouTube HTTP 429 bans
+      // Gentle pacing for large playlists (> 15 remaining items) to avoid YouTube HTTP 429 bans
       const remainingQueued = this.queue.filter((q) => q.status === 'queued').length;
       if (remainingQueued > 15) {
-        setTimeout(() => this.processQueue(), 1200);
+        setTimeout(() => this.processQueue(), 400);
       } else {
         this.processQueue();
       }

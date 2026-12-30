@@ -574,6 +574,18 @@ export default function App() {
                 </button>
               </div>
 
+              {isProbing && (
+                <div className="mt-2.5 rounded-xl border border-violet-500/25 bg-violet-500/10 px-3 py-2 text-left">
+                  <div className="flex items-center gap-2 text-[11px] font-medium text-violet-200">
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-violet-300" />
+                    <span>{isPlaylistInput ? t.home.indexingPlaylist : t.home.analyzing}</span>
+                  </div>
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full w-2/3 animate-pulse rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400" />
+                  </div>
+                </div>
+              )}
+
               {inputError && (
                 <p className="mt-2 text-[11px] text-rose-400">{inputError}</p>
               )}
@@ -698,6 +710,18 @@ export default function App() {
                   )}
                 </button>
               </div>
+
+              {isProbing && (
+                <div className="rounded-lg border border-violet-500/25 bg-violet-500/10 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] text-violet-200">
+                    <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                    <span>{isPlaylistInput ? t.home.indexingPlaylist : t.home.analyzing}</span>
+                  </div>
+                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full w-2/3 animate-pulse rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400" />
+                  </div>
+                </div>
+              )}
 
               {inputError && <p className="text-[11px] text-rose-400">{inputError}</p>}
 

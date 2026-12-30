@@ -242,7 +242,7 @@ export default function App() {
 
       setIsProbing(true);
       try {
-        const probe = await window.pullflow.probeUrl(validation.url, settings.cookiesBrowser);
+        const probe = await window.pullflow.probeUrl(validation.url);
         if (probe.isPlaylist && probe.entries.length > 0) {
           setActivePlaylist(probe);
         } else {
@@ -259,8 +259,9 @@ export default function App() {
           setUrlInput('');
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        setInputError(message.includes('YTDLP_NOT_INSTALLED') ? t.home.engineNotReady : message);
+        const rawMsg = err instanceof Error ? err.message : String(err);
+        const cleanMsg = rawMsg.replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/i, '');
+        setInputError(cleanMsg.includes('YTDLP_NOT_INSTALLED') ? t.home.engineNotReady : cleanMsg);
       } finally {
         setIsProbing(false);
       }

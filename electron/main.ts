@@ -376,8 +376,8 @@ function registerIpcHandlers(): void {
     return result.filePaths[0];
   });
 
-  ipcMain.handle('media:probe', async (_event, url: string, cookiesBrowser?: string) => {
-    return downloadManager.probeUrl(url, cookiesBrowser);
+  ipcMain.handle('media:probe', async (_event, url: string) => {
+    return downloadManager.probeUrl(url);
   });
 
   ipcMain.handle('queue:enqueue', (_event, items: EnqueueRequest[]) => {

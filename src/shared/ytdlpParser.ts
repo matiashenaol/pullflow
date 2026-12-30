@@ -372,8 +372,6 @@ export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir }: Build
 
   if (options.cookiesFilePath) {
     args.push('--cookies', options.cookiesFilePath);
-  } else if (options.cookiesBrowser && options.cookiesBrowser !== 'none') {
-    args.push('--cookies-from-browser', options.cookiesBrowser);
   }
 
   const outputTemplate =

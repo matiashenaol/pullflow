@@ -90,7 +90,7 @@ export class DownloadManager {
     this.processQueue();
   }
 
-  public async probeUrl(rawUrl: string, cookiesBrowser?: string): Promise<ProbeResult> {
+  public async probeUrl(rawUrl: string): Promise<ProbeResult> {
     const validation = validateMediaUrl(rawUrl);
     if (!validation.valid || !validation.url) {
       throw new Error(`Invalid URL: ${validation.reason || 'INVALID_FORMAT'}`);
@@ -106,8 +106,6 @@ export class DownloadManager {
     const cookiesFile = this.getCookiesFilePath();
     if (cookiesFile) {
       args.push('--cookies', cookiesFile);
-    } else if (cookiesBrowser && cookiesBrowser !== 'none') {
-      args.push('--cookies-from-browser', cookiesBrowser);
     }
     args.push('--', url);
 
@@ -120,8 +118,8 @@ export class DownloadManager {
       let stderr = '';
       const timer = setTimeout(() => {
         child.kill('SIGTERM');
-        reject(new Error('Metadata lookup timed out after 45 seconds.'));
-      }, 45000);
+        reject(new Error('Metadata lookup timed out after 90 seconds.'));
+      }, 90000);
 
       child.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8');

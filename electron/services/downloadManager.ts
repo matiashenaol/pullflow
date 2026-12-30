@@ -67,6 +67,7 @@ export class DownloadManager {
   private startingIds = new Set<string>();
   private pausedProcesses = new Set<string>();
   private cancelledIds = new Set<string>();
+  private retried403Ids = new Set<string>();
   private consecutiveAuthErrors = 0;
   private maxConcurrency = 2;
   private emitTimer: NodeJS.Timeout | null = null;
@@ -600,11 +601,26 @@ export class DownloadManager {
         item.stageDetail = undefined;
         item.completedAt = Date.now();
       } else {
+        const errorLine = [...stderrLines].reverse().find((l) => /ERROR:/i.test(l)) || stderrLines[stderrLines.length - 1];
+        const finalError = errorLine || `yt-dlp exited with code ${code}`;
+
+        // Auto-retry once on transient YouTube HTTP 403 Forbidden stream errors
+        if (/HTTP Error 403|Forbidden/i.test(finalError) && !this.retried403Ids.has(item.id)) {
+          this.retried403Ids.add(item.id);
+          item.status = 'queued';
+          item.progress = 0;
+          item.speed = undefined;
+          item.eta = undefined;
+          item.error = undefined;
+          this.emitImmediate();
+          setTimeout(() => this.processQueue(), 1500);
+          return;
+        }
+
         item.status = 'failed';
         item.speed = undefined;
         item.eta = undefined;
-        const errorLine = [...stderrLines].reverse().find((l) => /ERROR:/i.test(l)) || stderrLines[stderrLines.length - 1];
-        item.error = errorLine || `yt-dlp exited with code ${code}`;
+        item.error = finalError;
 
         // Circuit breaker: if YouTube asks for sign-in on 2 items in a row, auto-pause the rest of the queue
         if (/sign in to confirm|not a bot|cookies/i.test(item.error)) {
@@ -617,7 +633,13 @@ export class DownloadManager {
       }
 
       this.emitImmediate();
-      this.processQueue();
+      // Gentle pacing for large playlists (> 15 remaining items) to prevent YouTube HTTP 429 bans
+      const remainingQueued = this.queue.filter((q) => q.status === 'queued').length;
+      if (remainingQueued > 15) {
+        setTimeout(() => this.processQueue(), 1200);
+      } else {
+        this.processQueue();
+      }
     });
   }
 

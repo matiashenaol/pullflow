@@ -360,8 +360,14 @@ export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir }: Build
     '--no-color',
     '--no-playlist',
     '--continue',
-    '--sleep-requests',
-    '1',
+    '--concurrent-fragments',
+    '4',
+    '--retries',
+    '3',
+    '--fragment-retries',
+    '3',
+    '--extractor-retries',
+    '3',
     '--progress-template',
     'download:PULLFLOW_PROGRESS|%(progress._percent_str)s|%(progress._total_bytes_str)s|%(progress._speed_str)s|%(progress._eta_str)s',
     '--print',
@@ -399,6 +405,13 @@ export function buildYtdlpArgs({ url, options, playlistIndex, ffmpegDir }: Build
   }
 
   if (options.mode === 'audio') {
+    // Select native audio-only stream directly so yt-dlp never downloads full video just to extract audio
+    if (options.audioFormat === 'm4a') {
+      args.push('-f', 'bestaudio[ext=m4a]/bestaudio/best');
+    } else {
+      args.push('-f', 'bestaudio/best');
+    }
+
     args.push('-x', '--audio-format', options.audioFormat);
 
     if (options.audioFormat === 'mp3') {

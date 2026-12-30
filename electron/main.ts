@@ -4,7 +4,7 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import type { AppUpdateInfo, EnqueueRequest, InstallProgressEvent, QueueItem } from '../src/shared/types';
-import { isNewerVersion, validateMediaUrl } from '../src/shared/ytdlpParser';
+import { isKnownMediaUrl, isNewerVersion, validateMediaUrl } from '../src/shared/ytdlpParser';
 import { BinaryManager } from './services/binaryManager';
 import { DownloadManager } from './services/downloadManager';
 
@@ -267,12 +267,14 @@ function startClipboardPolling(): void {
     if (!forceEmit && text === lastClipboardValue) return;
     lastClipboardValue = text;
 
-    const validation = validateMediaUrl(text);
-    if (validation.valid && validation.url) {
-      sendToRenderer('clipboard:url-detected', validation.url);
-    } else {
-      sendToRenderer('clipboard:url-detected', '');
+    if (isKnownMediaUrl(text)) {
+      const validation = validateMediaUrl(text);
+      if (validation.valid && validation.url) {
+        sendToRenderer('clipboard:url-detected', validation.url);
+        return;
+      }
     }
+    sendToRenderer('clipboard:url-detected', '');
   };
 
   checkClipboard(true);

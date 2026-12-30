@@ -118,10 +118,11 @@ export class DownloadManager {
 
       let stdout = '';
       let stderr = '';
+      const timeoutMs = validation.isLikelyPlaylist ? 90000 : 20000;
       const timer = setTimeout(() => {
         child.kill('SIGTERM');
-        reject(new Error('Metadata lookup timed out after 90 seconds.'));
-      }, 90000);
+        reject(new Error('NO_MEDIA_FOUND'));
+      }, timeoutMs);
 
       child.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8');
@@ -141,7 +142,11 @@ export class DownloadManager {
         if (stdout.trim()) {
           resolve(stdout.trim());
         } else {
-          reject(new Error(stderr.trim() || `yt-dlp probe failed with code ${code}`));
+          if (/Unsupported URL/i.test(stderr)) {
+            reject(new Error('NO_MEDIA_FOUND'));
+          } else {
+            reject(new Error(stderr.trim() || `yt-dlp probe failed with code ${code}`));
+          }
         }
       });
     });

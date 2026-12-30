@@ -4,6 +4,7 @@ import {
   buildYtdlpArgs,
   detectPlatform,
   formatDuration,
+  isKnownMediaUrl,
   isNewerVersion,
   isValidTimecode,
   normalizeUrl,
@@ -77,6 +78,10 @@ describe('URL normalization, validation, and platform detection', () => {
     expect(validateMediaUrl('http://localhost:8080/video').valid).toBe(false);
     expect(validateMediaUrl('http://127.0.0.1/video.mp4').valid).toBe(false);
     expect(validateMediaUrl('http://192.168.1.5/stream').valid).toBe(false);
+    expect(validateMediaUrl('https://anyspot-app.vercel.app/').valid).toBe(false);
+    expect(validateMediaUrl('https://polar.sh/dashboard').valid).toBe(false);
+    expect(isKnownMediaUrl('https://anyspot-app.vercel.app/')).toBe(false);
+    expect(isKnownMediaUrl('https://www.youtube.com/watch?v=abc123XYZ')).toBe(true);
   });
 });
 

@@ -24,7 +24,7 @@ import type {
   QueueItem,
   VideoQuality,
 } from './shared/types';
-import { normalizeUrl, validateMediaUrl } from './shared/ytdlpParser';
+import { isKnownMediaUrl, normalizeUrl, validateMediaUrl } from './shared/ytdlpParser';
 import { getTranslations } from './i18n/translations';
 import { TitleBar } from './components/TitleBar';
 import { PlaylistModal } from './components/PlaylistModal';
@@ -235,7 +235,9 @@ export default function App() {
       setInputError(null);
       const validation = validateMediaUrl(rawInput);
       if (!validation.valid || !validation.url) {
-        setInputError(t.home.invalidUrl);
+        setInputError(
+          validation.reason === 'NOT_MEDIA_SITE' ? t.home.notMediaUrl : t.home.invalidUrl
+        );
         return;
       }
 
@@ -267,12 +269,18 @@ export default function App() {
       } catch (err) {
         const rawMsg = err instanceof Error ? err.message : String(err);
         const cleanMsg = rawMsg.replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/i, '');
-        setInputError(cleanMsg.includes('YTDLP_NOT_INSTALLED') ? t.home.engineNotReady : cleanMsg);
+        if (cleanMsg.includes('YTDLP_NOT_INSTALLED')) {
+          setInputError(t.home.engineNotReady);
+        } else if (cleanMsg.includes('NO_MEDIA_FOUND')) {
+          setInputError(t.home.notMediaUrl);
+        } else {
+          setInputError(cleanMsg);
+        }
       } finally {
         setIsProbing(false);
       }
     },
-    [autoSetupState, currentDownloadOptions, deps, t.home.engineNotReady, t.home.invalidUrl]
+    [autoSetupState, currentDownloadOptions, deps, t.home.engineNotReady, t.home.invalidUrl, t.home.notMediaUrl]
   );
 
   useEffect(() => {
@@ -332,11 +340,13 @@ export default function App() {
     } else if (navigator.clipboard) {
       text = await navigator.clipboard.readText();
     }
-    const validation = validateMediaUrl(text);
-    if (validation.valid && validation.url) {
-      setUrlInput(validation.url);
-      setInputError(null);
-      setClipboardBannerDismissed(true);
+    if (isKnownMediaUrl(text)) {
+      const validation = validateMediaUrl(text);
+      if (validation.valid && validation.url) {
+        setUrlInput(validation.url);
+        setInputError(null);
+        setClipboardBannerDismissed(true);
+      }
     }
   };
 

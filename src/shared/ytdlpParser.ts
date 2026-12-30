@@ -120,6 +120,73 @@ export function isLikelyPlaylistUrl(urlString: string): boolean {
   }
 }
 
+const KNOWN_MEDIA_HOSTS = [
+  'youtube.com',
+  'youtu.be',
+  'soundcloud.com',
+  'vimeo.com',
+  'bandcamp.com',
+  'tiktok.com',
+  'twitter.com',
+  'x.com',
+  'instagram.com',
+  'twitch.tv',
+  'dailymotion.com',
+  'dai.ly',
+  'mixcloud.com',
+  'facebook.com',
+  'fb.watch',
+  'reddit.com',
+  'redd.it',
+  'rumble.com',
+  'streamable.com',
+  'loom.com',
+  'bilibili.com',
+  'nicovideo.jp',
+  'kick.com',
+  'odysee.com',
+  'ted.com',
+  'audiomack.com',
+];
+
+const NON_MEDIA_HOSTS = [
+  'vercel.app',
+  'netlify.app',
+  'polar.sh',
+  'github.com',
+  'gitlab.com',
+  'google.com',
+  'notion.so',
+  'figma.com',
+  'slack.com',
+  'linear.app',
+  'stripe.com',
+  'npmjs.com',
+  'apple.com',
+  'icloud.com',
+  'amazon.com',
+  'mercadolibre.com',
+];
+
+function hostMatchesList(host: string, list: string[]): boolean {
+  const clean = host.toLowerCase().replace(/^www\./, '');
+  return list.some((domain) => clean === domain || clean.endsWith(`.${domain}`));
+}
+
+/**
+ * Returns true if the URL belongs to a known audio/video platform (used for smart clipboard suggestions).
+ */
+export function isKnownMediaUrl(input: string): boolean {
+  const res = validateMediaUrl(input);
+  if (!res.valid || !res.url) return false;
+  try {
+    const host = new URL(res.url).hostname;
+    return hostMatchesList(host, KNOWN_MEDIA_HOSTS);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Validates that a string is a safe, downloadable HTTP(S) media URL.
  */
@@ -148,6 +215,10 @@ export function validateMediaUrl(input: string): UrlValidationResult {
   // Reject local/private IP literals for safety
   if (/^(127\.|10\.|192\.168\.|0\.0\.0\.0)/.test(host)) {
     return { valid: false, reason: 'PRIVATE_HOST' };
+  }
+
+  if (hostMatchesList(host, NON_MEDIA_HOSTS)) {
+    return { valid: false, reason: 'NOT_MEDIA_SITE' };
   }
 
   return {

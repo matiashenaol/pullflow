@@ -36,12 +36,13 @@ export function parseVersionOutput(tool: 'yt-dlp' | 'ffmpeg', stdout: string): s
 export function buildCandidatePaths(
   binaryName: string,
   managedBinDir: string,
-  envPath: string = process.env.PATH || ''
-): Array<{ fullPath: string; source: 'managed' | 'homebrew' | 'system' }> {
+  envPath: string = process.env.PATH || '',
+  bundledBinDir?: string | null
+): Array<{ fullPath: string; source: 'managed' | 'bundled' | 'homebrew' | 'system' }> {
   const seen = new Set<string>();
-  const results: Array<{ fullPath: string; source: 'managed' | 'homebrew' | 'system' }> = [];
+  const results: Array<{ fullPath: string; source: 'managed' | 'bundled' | 'homebrew' | 'system' }> = [];
 
-  const pushUnique = (dir: string, source: 'managed' | 'homebrew' | 'system') => {
+  const pushUnique = (dir: string, source: 'managed' | 'bundled' | 'homebrew' | 'system') => {
     if (!dir) return;
     const fullPath = path.join(dir, binaryName);
     if (!seen.has(fullPath)) {
@@ -51,6 +52,9 @@ export function buildCandidatePaths(
   };
 
   pushUnique(managedBinDir, 'managed');
+  if (bundledBinDir) {
+    pushUnique(bundledBinDir, 'bundled');
+  }
   pushUnique('/opt/homebrew/bin', 'homebrew');
   pushUnique('/usr/local/bin', 'homebrew');
 
@@ -82,10 +86,12 @@ function isExecutable(filePath: string): boolean {
 
 export class BinaryManager {
   public readonly managedBinDir: string;
+  public readonly bundledBinDir: string | null;
   private binaryCache = new Map<'yt-dlp' | 'ffmpeg', BinaryInfo>();
 
-  constructor(managedBinDir: string) {
+  constructor(managedBinDir: string, bundledBinDir: string | null = null) {
     this.managedBinDir = managedBinDir;
+    this.bundledBinDir = bundledBinDir;
   }
 
   public clearCache(): void {
@@ -94,7 +100,14 @@ export class BinaryManager {
 
   public getEnhancedEnv(): NodeJS.ProcessEnv {
     const currentPath = process.env.PATH || '';
-    const extra = [this.managedBinDir, '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'];
+    const extra = [
+      this.managedBinDir,
+      ...(this.bundledBinDir ? [this.bundledBinDir] : []),
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+      '/usr/bin',
+      '/bin',
+    ];
     const merged = Array.from(new Set([...extra, ...currentPath.split(path.delimiter).filter(Boolean)])).join(
       path.delimiter
     );
@@ -120,10 +133,42 @@ export class BinaryManager {
     }
 
     const binaryName = process.platform === 'win32' ? `${tool}.exe` : tool;
-    const candidates = buildCandidatePaths(binaryName, this.managedBinDir, process.env.PATH || '');
+    const candidates = buildCandidatePaths(
+      binaryName,
+      this.managedBinDir,
+      process.env.PATH || '',
+      this.bundledBinDir
+    );
 
     for (const candidate of candidates) {
       if (!isExecutable(candidate.fullPath)) continue;
+      // For bundled/managed binaries, return immediately so app startup is instant (0ms wait)
+      if (!forceRefresh && (candidate.source === 'bundled' || candidate.source === 'managed')) {
+        const fastInfo: BinaryInfo = {
+          installed: true,
+          path: candidate.fullPath,
+          version: 'ready',
+          source: candidate.source,
+        };
+        this.binaryCache.set(tool, fastInfo);
+        // Resolve exact version lazily in the background
+        const versionArg = tool === 'yt-dlp' ? '--version' : '-version';
+        execFileAsync(candidate.fullPath, [versionArg], {
+          timeout: 30000,
+          env: this.getEnhancedEnv(),
+        })
+          .then(({ stdout }) => {
+            const parsed = parseVersionOutput(tool, stdout);
+            if (parsed) {
+              this.binaryCache.set(tool, { ...fastInfo, version: parsed });
+            }
+          })
+          .catch(() => {
+            // ignore background version lookup errors
+          });
+        return fastInfo;
+      }
+
       try {
         const versionArg = tool === 'yt-dlp' ? '--version' : '-version';
         const { stdout } = await execFileAsync(candidate.fullPath, [versionArg], {

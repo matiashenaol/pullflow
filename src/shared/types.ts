@@ -108,7 +108,7 @@ export interface BinaryInfo {
   installed: boolean;
   path: string | null;
   version: string | null;
-  source: 'managed' | 'homebrew' | 'system' | null;
+  source: 'managed' | 'bundled' | 'homebrew' | 'system' | null;
 }
 
 export interface DependencyStatus {

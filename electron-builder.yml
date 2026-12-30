@@ -19,6 +19,9 @@ mac:
   darkModeSupport: true
   hardenedRuntime: false
   gatekeeperAssess: false
+  extraResources:
+    - from: vendor-bin/darwin-${arch}
+      to: bin
   target:
     - target: dmg
       arch:
@@ -43,6 +46,9 @@ dmg:
 win:
   icon: assets/icon.png
   signAndEditExecutable: false
+  extraResources:
+    - from: vendor-bin/win32-${arch}
+      to: bin
   target:
     - target: nsis
       arch:

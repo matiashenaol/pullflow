@@ -515,7 +515,10 @@ app.whenReady().then(() => {
     pendingDeepLink = parseDeepLinkUrl(startupDeepUrl);
   }
   const managedBinDir = path.join(app.getPath('userData'), 'bin');
-  binaryManager = new BinaryManager(managedBinDir);
+  const bundledBinDir = app.isPackaged
+    ? path.join(process.resourcesPath, 'bin')
+    : path.join(__dirname, '../../vendor-bin', `${process.platform}-${process.arch}`);
+  binaryManager = new BinaryManager(managedBinDir, bundledBinDir);
   downloadManager = new DownloadManager(
     binaryManager,
     (queue: QueueItem[]) => {
